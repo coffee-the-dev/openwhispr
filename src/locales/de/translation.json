@@ -2081,7 +2081,6 @@
         "running": "Sprecher werden erkannt…",
         "errors": {
           "noAudio": "Die Aufnahme dieses Meetings ist nicht mehr gespeichert.",
-          "multipleSessions": "Diese Notiz wurde in mehreren Teilen aufgenommen; das wird noch nicht unterstützt.",
           "unavailable": "Die Sprechererkennung ist nicht verfügbar.",
           "failed": "Die Sprechererkennung ist fehlgeschlagen. Versuche es erneut."
         }

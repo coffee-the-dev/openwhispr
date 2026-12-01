@@ -2001,7 +2001,6 @@
         "running": "正在识别发言人…",
         "errors": {
           "noAudio": "此会议的音频已不再保存。",
-          "multipleSessions": "此笔记分多段录制，暂不支持重新识别。",
           "unavailable": "发言人识别不可用。",
           "failed": "发言人识别失败，请重试。"
         }

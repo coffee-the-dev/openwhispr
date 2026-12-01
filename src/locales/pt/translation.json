@@ -2001,7 +2001,6 @@
         "running": "Detectando falantes…",
         "errors": {
           "noAudio": "O áudio desta reunião não está mais salvo.",
-          "multipleSessions": "Esta nota foi gravada em várias partes, o que ainda não é compatível.",
           "unavailable": "A detecção de falantes não está disponível.",
           "failed": "A detecção de falantes falhou. Tente novamente."
         }

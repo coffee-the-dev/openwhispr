@@ -2001,7 +2001,6 @@
         "running": "Detectando hablantes…",
         "errors": {
           "noAudio": "El audio de esta reunión ya no está guardado.",
-          "multipleSessions": "Esta nota se grabó en varias partes; aún no se pueden volver a detectar.",
           "unavailable": "La detección de hablantes no está disponible.",
           "failed": "No se pudo detectar a los hablantes. Inténtalo de nuevo."
         }

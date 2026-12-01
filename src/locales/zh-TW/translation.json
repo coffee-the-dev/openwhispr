@@ -2001,7 +2001,6 @@
         "running": "正在辨識發言者…",
         "errors": {
           "noAudio": "此會議的音訊已不再保存。",
-          "multipleSessions": "此筆記分多段錄製，暫不支援重新辨識。",
           "unavailable": "發言者辨識無法使用。",
           "failed": "發言者辨識失敗，請再試一次。"
         }

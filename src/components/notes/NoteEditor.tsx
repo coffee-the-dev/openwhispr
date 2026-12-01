@@ -106,7 +106,6 @@ type MeetingViewMode = "raw" | "transcript" | "enhanced";
 
 const REDETECT_ERROR_KEYS: Record<string, string> = {
   NO_AUDIO: "noAudio",
-  MULTIPLE_SESSIONS: "multipleSessions",
   UNAVAILABLE: "unavailable",
 };
 

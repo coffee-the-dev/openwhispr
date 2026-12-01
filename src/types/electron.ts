@@ -1906,7 +1906,6 @@ declare global {
               | "INVALID_COUNT"
               | "UNAVAILABLE"
               | "NO_AUDIO"
-              | "MULTIPLE_SESSIONS"
               | "NO_TRANSCRIPT"
               | "FAILED";
           }

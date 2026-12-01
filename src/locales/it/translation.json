@@ -2001,7 +2001,6 @@
         "running": "Rilevamento degli interlocutori…",
         "errors": {
           "noAudio": "L'audio di questa riunione non è più salvato.",
-          "multipleSessions": "Questa nota è stata registrata in più parti, che non si possono ancora rilevare di nuovo.",
           "unavailable": "Il rilevamento degli interlocutori non è disponibile.",
           "failed": "Rilevamento degli interlocutori non riuscito. Riprova."
         }

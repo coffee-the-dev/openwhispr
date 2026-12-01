@@ -2081,7 +2081,6 @@
         "running": "Détection des intervenants…",
         "errors": {
           "noAudio": "L'audio de cette réunion n'est plus conservé.",
-          "multipleSessions": "Cette note a été enregistrée en plusieurs parties, ce qui n'est pas encore pris en charge.",
           "unavailable": "La détection des intervenants n'est pas disponible.",
           "failed": "La détection des intervenants a échoué. Réessayez."
         }

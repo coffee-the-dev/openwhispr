@@ -202,6 +202,14 @@ function convertToWav(inputPath, outputPath, options = {}) {
   );
 }
 
+// Headerless 16 kHz mono s16le, so its size gives the duration and sessions can be joined.
+function convertToRawPcm(inputPath, outputPath) {
+  return runFFmpegConversion(
+    ["-i", inputPath, "-ar", "16000", "-ac", "1", "-f", "s16le", "-c:a", "pcm_s16le"],
+    outputPath
+  );
+}
+
 // Mono 16 kHz MP3 with any video stream dropped: the same shape as the cloud
 // chunks, accepted by every provider, and small enough for their upload caps.
 function convertToMp3(inputPath, outputPath, options = {}) {
@@ -547,6 +555,7 @@ module.exports = {
   parseWavFormat,
   isPcm16Mono16kWav,
   convertToWav,
+  convertToRawPcm,
   convertBufferToWav,
   convertToMp3,
   splitAudioFile,

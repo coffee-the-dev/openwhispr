@@ -2,6 +2,7 @@ const { ipcMain, app, shell, BrowserWindow, systemPreferences, net } = require("
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
+const { pipeline } = require("stream/promises");
 const { isRestorablePasteTarget } = require("./windowsPasteTarget");
 const crypto = require("crypto");
 const debugLogger = require("./debugLogger");
@@ -115,6 +116,7 @@ const {
   capSpeakerClustersByVoice,
 } = require("./diarizationPolicy");
 const { PCM16_MONO_16K_BYTES_PER_SECOND } = require("./transcriptionTimeout");
+const { placeRowsInSessions } = require("./meetingSessionRows");
 const { UPLOAD_AUDIO_EXTENSIONS } = require("../constants/uploadAudioFormats.json");
 const { providerContentType, prepareProviderUpload } = require("./providerUploadAudio");
 const {
@@ -7989,11 +7991,8 @@ class IPCHandlers {
     const expectedCount = normalizeStoredSpeakerCount(speakerCount);
     if (expectedCount == null) return { success: false, code: "INVALID_COUNT" };
     if (!this._canDiarize()) return { success: false, code: "UNAVAILABLE" };
-    const archives = await listMeetingAudioForNote(noteId);
-    if (archives.length === 0) return { success: false, code: "NO_AUDIO" };
-    // shortcut: a note recorded in several sessions keeps one file per session but
-    // not which rows each covers; support it once session boundaries are stored.
-    if (archives.length > 1) return { success: false, code: "MULTIPLE_SESSIONS" };
+    const sessions = await listMeetingAudioForNote(noteId);
+    if (sessions.length === 0) return { success: false, code: "NO_AUDIO" };
 
     let segments = [];
     try {
@@ -8003,18 +8002,24 @@ class IPCHandlers {
       return { success: false, code: "NO_TRANSCRIPT" };
     }
 
-    const [session] = archives;
     // Older archives kept one unsuffixed track: a call diarized the other side;
     // a recording without system audio, the room.
     const inferredSource = segments.some((s) => s.source === "system") ? "system" : "mic";
-    // The track diarization chose first; the other capture if that finds nobody
-    // (a speakerphone call's system channel holds only chimes).
-    for (const track of [session, session.alternate].filter(Boolean)) {
+    const trackFor = (session, source) =>
+      [session, session.alternate].find(
+        (track) => track && (track.source ?? inferredSource) === source
+      )?.filePath;
+    // The capture diarization chose for the latest session first; the other one
+    // if that finds nobody (a speakerphone call's system channel holds only chimes).
+    const primary = sessions.at(-1).source ?? inferredSource;
+    for (const source of [primary, primary === "system" ? "mic" : "system"]) {
+      const files = sessions.map((session) => trackFor(session, source));
+      if (files.includes(undefined)) continue;
       const result = await this._rediarizeMeetingTrack({
         noteId,
-        filePath: track.filePath,
-        diarizedSource: track.source ?? inferredSource,
-        startedAt: session.startedAt,
+        sessions,
+        files,
+        diarizedSource: source,
         segments,
         expectedCount,
       });
@@ -8023,46 +8028,79 @@ class IPCHandlers {
     return { success: false, code: "FAILED" };
   }
 
-  // One re-detect attempt on one kept track; null when it finds no speakers.
+  // One re-detect attempt on one capture, every session's track played back to
+  // back so a voice keeps one speaker across the note; null when it finds no speakers.
   async _rediarizeMeetingTrack({
     noteId,
-    filePath,
+    sessions,
+    files,
     diarizedSource,
-    startedAt,
     segments,
     expectedCount,
   }) {
-    const rows = segments.map((segment) => {
-      const row = { ...segment };
-      // Rows saved without diarization keep epoch-ms timestamps (#2781).
-      if (row.timestamp > 1e9 && Number.isFinite(startedAt)) {
-        row.timestamp = (row.timestamp - startedAt) / 1000;
-      }
-      // Lines the user assigned by hand stay theirs.
-      if (row.source === diarizedSource && !isSpeakerLocked(row)) {
-        for (const key of [
-          "speaker",
-          "speakerName",
-          "speakerIsPlaceholder",
-          "speakerStatus",
-          "suggestedName",
-          "suggestedProfileId",
-        ]) {
-          delete row[key];
-        }
-      }
-      return row;
-    });
-    const { numSpeakers, cap } = this._resolveSpeakerExpectation({
-      sessionConfig: { explicit: true, expectedCount },
-      noteId,
-      diarizedSource,
-    });
-
-    const { convertToWav } = require("./ffmpegUtils");
-    const wavPath = path.join(os.tmpdir(), `ow-rediarize-${noteId}-${Date.now()}.wav`);
+    const { convertToRawPcm } = require("./ffmpegUtils");
+    const base = path.join(os.tmpdir(), `ow-rediarize-${noteId}-${Date.now()}`);
+    const pcmPaths = files.map((_, index) => `${base}-${index}.pcm`);
+    const joinedPath = `${base}.pcm`;
+    let wavPath = null;
     try {
-      await convertToWav(filePath, wavPath, { sampleRate: 16000, channels: 1 });
+      const durations = [];
+      for (const [index, file] of files.entries()) {
+        await convertToRawPcm(file, pcmPaths[index]);
+        durations.push(
+          (await fs.promises.stat(pcmPaths[index])).size / PCM16_MONO_16K_BYTES_PER_SECOND
+        );
+      }
+      const placement = placeRowsInSessions(
+        segments,
+        sessions.map(({ startedAt }, index) => ({ startedAt, duration: durations[index] }))
+      );
+      if (!placement) {
+        debugLogger.warn("Re-detect could not match rows to sessions", {
+          noteId,
+          sessions: sessions.length,
+        });
+        return null;
+      }
+
+      // Only sessions holding rows are joined: an empty one could only add voices.
+      const offsets = new Map();
+      let joinedSeconds = 0;
+      const out = fs.createWriteStream(joinedPath);
+      for (const index of new Set(placement.map(({ session }) => session))) {
+        offsets.set(index, joinedSeconds);
+        joinedSeconds += durations[index];
+        await pipeline(fs.createReadStream(pcmPaths[index]), out, { end: false });
+      }
+      await new Promise((resolve, reject) =>
+        out.end((error) => (error ? reject(error) : resolve()))
+      );
+      wavPath = await this.diarizationManager.convertRawPcmToWav(joinedPath, 16000);
+
+      const rows = segments.map((segment, index) => {
+        const { session, time } = placement[index];
+        const row = { ...segment, sessionOffset: offsets.get(session) };
+        if (time !== undefined) row.timestamp = time + row.sessionOffset;
+        // Lines the user assigned by hand stay theirs.
+        if (row.source === diarizedSource && !isSpeakerLocked(row)) {
+          for (const key of [
+            "speaker",
+            "speakerName",
+            "speakerIsPlaceholder",
+            "speakerStatus",
+            "suggestedName",
+            "suggestedProfileId",
+          ]) {
+            delete row[key];
+          }
+        }
+        return row;
+      });
+      const { numSpeakers, cap } = this._resolveSpeakerExpectation({
+        sessionConfig: { explicit: true, expectedCount },
+        noteId,
+        diarizedSource,
+      });
       const {
         enrichedSegments,
         speakerEmbeddingsMap,
@@ -8089,8 +8127,14 @@ class IPCHandlers {
         expectedCount,
         found,
         diarizedSource,
+        sessions: offsets.size,
       });
-      return enrichedSegments;
+      // Rows keep their own session's timeline, as saved.
+      return enrichedSegments.map(({ sessionOffset, ...segment }) =>
+        Number.isFinite(segment.timestamp)
+          ? { ...segment, timestamp: segment.timestamp - sessionOffset }
+          : segment
+      );
     } catch (error) {
       debugLogger.warn("Detecting meeting speakers again failed", {
         noteId,
@@ -8099,7 +8143,9 @@ class IPCHandlers {
       });
       return null;
     } finally {
-      fs.promises.unlink(wavPath).catch(() => {});
+      for (const file of [...pcmPaths, joinedPath, wavPath]) {
+        if (file) fs.promises.unlink(file).catch(() => {});
+      }
     }
   }
 

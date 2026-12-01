@@ -2081,7 +2081,6 @@
         "running": "Detecting speakers…",
         "errors": {
           "noAudio": "This meeting's audio is no longer saved.",
-          "multipleSessions": "This note was recorded in several parts, which can't be detected again yet.",
           "unavailable": "Speaker detection isn't available.",
           "failed": "Speaker detection failed. Try again."
         }
