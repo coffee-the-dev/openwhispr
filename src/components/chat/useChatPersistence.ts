@@ -7,6 +7,11 @@ interface UseChatPersistenceOptions {
   onConversationCreated?: (id: number, title: string) => void;
 }
 
+interface UserMessageDetails {
+  selectedContext?: string;
+  selectedContextSource?: Message["selectedContextSource"];
+}
+
 export interface ChatPersistence {
   messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -20,7 +25,7 @@ export interface ChatPersistence {
   loadConversation: (id: number) => Promise<boolean | null>;
   /** Changes when the user leaves this conversation, including before a send starts. */
   getSessionVersion: () => number;
-  saveUserMessage: (text: string) => Promise<void>;
+  saveUserMessage: (text: string, details?: UserMessageDetails) => Promise<void>;
   saveAssistantMessage: (content: string, toolCalls?: ToolCallInfo[]) => Promise<void>;
   handleNewChat: () => void;
 }
@@ -87,23 +92,46 @@ export function useChatPersistence(options: UseChatPersistenceOptions = {}): Cha
     const loaded: Message[] = conv.messages.map((m) => {
       const parsed = m.metadata ? tryParseMetadata(m.metadata) : undefined;
       const toolCalls = parsed?.toolCalls as ToolCallInfo[] | undefined;
+      // The text a request was about stays with it, so later turns still quote it.
+      const selectedContext =
+        m.role === "user" && typeof parsed?.selectedContext === "string"
+          ? parsed.selectedContext
+          : undefined;
       return {
         id: crypto.randomUUID(),
         role: m.role as Message["role"],
         content: m.content,
         isStreaming: false,
         ...(toolCalls ? { toolCalls } : {}),
+        ...(selectedContext
+          ? {
+              selectedContext,
+              ...(parsed?.selectedContextSource === "external"
+                ? { selectedContextSource: "external" as const }
+                : {}),
+            }
+          : {}),
       };
     });
     setMessages(loaded);
     return true;
   }, []);
 
-  const saveUserMessage = useCallback(async (text: string) => {
-    if (conversationIdRef.current) {
-      window.electronAPI?.addAgentMessage?.(conversationIdRef.current, "user", text);
-    }
-  }, []);
+  const saveUserMessage = useCallback(
+    async (text: string, { selectedContext, selectedContextSource }: UserMessageDetails = {}) => {
+      if (conversationIdRef.current) {
+        window.electronAPI?.addAgentMessage?.(
+          conversationIdRef.current,
+          "user",
+          text,
+          selectedContext
+            ? { selectedContext, ...(selectedContextSource ? { selectedContextSource } : {}) }
+            : undefined
+        );
+      }
+    },
+    []
+  );
 
   const saveAssistantMessage = useCallback(async (content: string, toolCalls?: ToolCallInfo[]) => {
     if (conversationIdRef.current) {

@@ -11,8 +11,8 @@ const {
 // A minimal AudioManager stand-in whose startRecording() fails without ever
 // invoking the onStateChange callback registered via setCallbacks — this
 // mirrors the real failure path (mic-open rejection, permission denial,
-// etc.), where only onError fires. reportLifecycle's own report inside
-// performStartRecording, and its finally-block reset, are the only things
+// etc.), where only onError fires. The "preparing" reservation inside
+// performStartRecording, and its finally-block release, are the only things
 // this test exercises.
 const FAKE_AUDIO_MANAGER_SOURCE = `
 export default class FakeAudioManager {
@@ -22,7 +22,7 @@ export default class FakeAudioManager {
     this.sttConfig = { success: true };
   }
   getState() {
-    return {};
+    return { isRecording: false, isProcessing: false, isPreparing: false };
   }
   setCallbacks() {}
   setVoiceAgentRequested(value) {
@@ -66,19 +66,15 @@ test("a failed dictation start reports the lifecycle back to idle instead of sti
         onPrepareDictation: noopDispose,
         onCancelDictationPreparation: noopDispose,
         onStopDictation: noopDispose,
-        dictationLifecycleStateChanged: (state, inputKind) =>
-          reported.push(`${state}:${inputKind}`),
+        // Main admits the attempt the hook names; only the states matter here.
+        dictationLifecycleStateChanged: (state) => {
+          reported.push(state);
+          return true;
+        },
       },
     },
   });
   const container = installHookDom(t);
-  // The start path awaits two animation frames before opening the mic;
-  // resolve them synchronously instead of riding out the 250ms/frame
-  // fallback timeout twice in this test.
-  globalThis.requestAnimationFrame = (callback) => {
-    callback();
-    return 1;
-  };
 
   const vite = await createRendererServer(t, {
     cachePrefix: "openwhispr-audio-recording-preparing-reset-",
@@ -99,15 +95,11 @@ test("a failed dictation start reports the lifecycle back to idle instead of sti
     root.render(React.createElement(Harness));
   });
 
-  // The mount effect reports its own "idle" reset; isolate the assertion to
-  // what performStartRecording itself reports.
-  reported.length = 0;
-
   let started;
   await React.act(async () => {
     started = await api.startRecording();
   });
 
   assert.equal(started, false);
-  assert.deepEqual(reported, ["preparing:dictation", "idle:dictation"]);
+  assert.deepEqual(reported, ["preparing", "idle"]);
 });

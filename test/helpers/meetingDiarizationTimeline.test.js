@@ -112,14 +112,13 @@ function diarizeMeeting({
 
 const T0 = 1_791_000_000_000;
 
-test("batches are placed on the diarization timeline by when their audio started", async () => {
-  // Each 5 s batch's text comes back 1.5 s after the batch closed, so its
-  // timestamp sits inside the next batch's audio.
+test("rows sit on the diarization timeline where their speech was captured", async () => {
+  // Timestamps are capture times: a row's text may come back a batch later, but
+  // it keeps the time of its audio.
   const batch = (startSeconds, text) => ({
     text,
     source: "mic",
-    audioStartedAt: T0 + startSeconds * 1000,
-    timestamp: T0 + (startSeconds + 5 + 1.5) * 1000,
+    timestamp: T0 + startSeconds * 1000,
   });
 
   const merged = await diarizeMeeting({
@@ -139,7 +138,6 @@ test("batches are placed on the diarization timeline by when their audio started
     merged.map((segment) => segment.timestamp),
     [0, 5, 10]
   );
-  assert.ok(merged.every((segment) => !("audioStartedAt" in segment)));
 });
 
 test("segments without an audio start keep their timestamp", async () => {

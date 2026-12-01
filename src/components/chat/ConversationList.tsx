@@ -7,6 +7,14 @@ import { groupItemsByDate } from "../../utils/dateGrouping";
 import ConversationItem, { type ConversationPreview } from "./ConversationItem";
 import ConversationDateGroup from "./ConversationDateGroup";
 import EmptyConversationList from "./EmptyConversationList";
+import type { ConversationPreview as ConversationPreviewRow } from "../../types/electron";
+
+// A row as main returns it, with the note the chat was started from (null when it has none).
+type ConversationRow = ConversationPreviewRow & {
+  note_id?: number | null;
+  note_title?: string | null;
+  note_deleted_at?: string | null;
+};
 
 type FlatItem =
   { type: "header"; label: string } | { type: "conversation"; data: ConversationPreview };
@@ -17,6 +25,7 @@ interface ConversationListProps {
   onNewChat: () => void;
   onOpenSearch: () => void;
   onArchive: (id: number) => void;
+  onUnarchive: (id: number) => void;
   onDelete: (id: number) => void;
   refreshKey: number;
 }
@@ -63,10 +72,12 @@ export default function ConversationList({
   onNewChat,
   onOpenSearch,
   onArchive,
+  onUnarchive,
   onDelete,
   refreshKey,
 }: ConversationListProps) {
   const { t } = useTranslation();
+  const requestVersion = useRef(0);
   const [conversations, setConversations] = useState<ConversationPreview[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -75,51 +86,70 @@ export default function ConversationList({
   const showSkeletonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSkeleton, setShowSkeleton] = useState(false);
 
+  // A refresh of a shown list stays silent: the rows, an open menu and the scroll position stay.
+  const hasShownList = useRef(false);
   const loadConversations = useCallback(async () => {
+    const version = ++requestVersion.current;
+    const current = (): boolean => version === requestVersion.current;
     setLoadError(false);
     try {
-      const [active, archived] = await Promise.all([
+      const [active, archived] = (await Promise.all([
         window.electronAPI?.getAgentConversationsWithPreview?.(200, 0, false),
         window.electronAPI?.getAgentConversationsWithPreview?.(200, 0, true),
-      ]);
-      const toPreview = (c: {
-        id: number;
-        title: string;
-        last_message?: string;
-        created_at: string;
-        updated_at: string;
-        archived_at?: string;
-      }) => ({
+      ])) as [ConversationRow[] | undefined, ConversationRow[] | undefined];
+      if (!current()) return;
+      const toPreview = (c: ConversationRow) => ({
         id: c.id,
         title: c.title || "Untitled",
-        preview: c.last_message,
+        preview: c.last_message ?? undefined,
         created_at: c.created_at,
         updated_at: c.updated_at,
         is_archived: !!c.archived_at,
+        // A note that's gone entirely has no title to show; the chat reads as a plain one.
+        sourceNote:
+          c.note_id != null && c.note_title != null
+            ? { title: c.note_title, deleted: c.note_deleted_at != null }
+            : undefined,
       });
       setConversations([...(active ?? []).map(toPreview), ...(archived ?? []).map(toPreview)]);
       // The Archived toggle hides once nothing is archived; leave that view with it.
       if (!archived?.length) setShowArchived(false);
     } catch {
-      setLoadError(true);
+      if (current()) setLoadError(true);
     } finally {
-      setIsLoading(false);
-      setShowSkeleton(false);
-      if (showSkeletonTimer.current) {
-        clearTimeout(showSkeletonTimer.current);
-        showSkeletonTimer.current = null;
+      if (current()) {
+        hasShownList.current = true;
+        setIsLoading(false);
+        setShowSkeleton(false);
+        if (showSkeletonTimer.current) {
+          clearTimeout(showSkeletonTimer.current);
+          showSkeletonTimer.current = null;
+        }
       }
     }
   }, []);
 
   useEffect(() => {
-    setIsLoading(true);
-    showSkeletonTimer.current = setTimeout(() => setShowSkeleton(true), 150);
+    if (!hasShownList.current) {
+      setIsLoading(true);
+      showSkeletonTimer.current = setTimeout(() => setShowSkeleton(true), 150);
+    }
     loadConversations();
     return () => {
+      requestVersion.current += 1;
       if (showSkeletonTimer.current) clearTimeout(showSkeletonTimer.current);
     };
   }, [loadConversations, refreshKey]);
+
+  useEffect(() => {
+    const refresh = () => void loadConversations();
+    const disposers = [
+      window.electronAPI?.onNoteUpdated?.(refresh),
+      window.electronAPI?.onNoteDeleted?.(refresh),
+      window.electronAPI?.onFolderDeleted?.(refresh),
+    ];
+    return () => disposers.forEach((dispose) => dispose?.());
+  }, [loadConversations]);
 
   const filtered = useMemo(() => {
     return showArchived
@@ -133,6 +163,10 @@ export default function ConversationList({
     count: flatItems.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: (index) => (flatItems[index].type === "header" ? 28 : 52),
+    getItemKey: (index) => {
+      const item = flatItems[index];
+      return item.type === "conversation" ? `conversation:${item.data.id}` : `header:${item.label}`;
+    },
     overscan: 5,
   });
 
@@ -273,6 +307,7 @@ export default function ConversationList({
                       isActive={item.data.id === activeConversationId}
                       onClick={() => onSelectConversation(item.data.id)}
                       onArchive={onArchive}
+                      onUnarchive={onUnarchive}
                       onDelete={onDelete}
                     />
                   )}

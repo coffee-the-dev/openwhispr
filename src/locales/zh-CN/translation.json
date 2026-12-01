@@ -164,9 +164,11 @@
     "close": "关闭"
   },
   "windows": {
-    "pttUnavailable": "OpenWhispr 按键监听器不可用。"
+    "pttUnavailable": "OpenWhispr 按键监听器不可用。",
+    "listenerBlocked": "Windows 阻止了 OpenWhispr 按键监听器，杀毒软件可能会这样做。在重启 OpenWhispr 之前，听写将以点按模式使用 \"{{hotkey}}\"，按住模式和仅含修饰键的快捷键均已停用。"
   },
   "common": {
+    "delete": "删除",
     "continue": "继续",
     "retry": "重试",
     "back": "返回",
@@ -189,7 +191,16 @@
     "unknownError": "发生未知错误",
     "copied": "已复制",
     "skip": "跳过",
+    "policyAccountChanged": "您的账户已更改，因此此回答已停止。",
+    "policyBlocked": "您所在的组织不允许在此设备上执行此操作。",
+    "managedConfigAmbiguous": "您组织的托管设置不一致。请联系管理员。",
     "resizePanel": "调整面板大小",
+    "managedDevice": "受管理的设备",
+    "managedDeviceAndWorkspace": "受管理的设备和工作区",
+    "deviceLocalOnly": "此设备仅使用本地处理。云端功能不可用，已登录过的账户也不例外。",
+    "deviceSignInRequired": "你的组织要求在此设备上登录。",
+    "devicePolicyInvalid": "无法读取设备策略，或策略无效。请联系管理员。策略修正前，无法使用 OpenWhispr。",
+    "deviceWorkspaceUnavailable": "此设备要求本地处理，但已保存账户的工作区策略不可用。请退出登录以不使用该账户继续，或联系管理员。",
     "next": "下一步",
     "copy": "复制"
   },
@@ -302,6 +313,7 @@
             "device": "在你的设备上运行",
             "offline": "设置完成后可离线使用",
             "models": "为听写和助手选择模型",
+            "setup": "为这台电脑量身设置",
             "free": "永久免费使用"
           }
         },
@@ -355,9 +367,13 @@
           "endpointNotFound": "该端点未提供兼容 OpenAI 的模型列表。",
           "transcriptionEndpointNotFound": "此地址不接受转录请求。",
           "modelNotFound": "所选模型无法从此服务商获得。",
+          "sarvamSeatBudgetExhausted": "你的 Sarvam AI 席位已达到支出上限。请提高上限后继续。",
+          "sarvamNoCredits": "你的 Sarvam AI 账户已没有余额。请充值后继续。",
           "providerStatus": "服务商返回了状态码 {{status}}。",
           "timeout": "连接测试超时。",
-          "network": "无法连接到服务商。"
+          "network": "无法连接到服务商。",
+          "invalidHeaders": "HTTP 请求头无效。请检查名称和值；无法自定义 Content-Type 和传输请求头。",
+          "redirected": "服务器重定向了请求。请输入它重定向到的地址。"
         }
       },
       "local": {
@@ -373,7 +389,76 @@
         "downloadInProgress": "下载进行中",
         "cancelDownload": "取消下载 {{model}}",
         "downloads": "模型下载",
+        "verifying": "正在验证",
         "installing": "安装中"
+      },
+      "localSetup": {
+        "title": "我们推荐以下设置",
+        "subtitle": "根据你的 {{computer}} 和 {{language}} 挑选。这些模型在这台设备上运行。",
+        "subtitleOrganizationText": "根据你的 {{computer}} 和 {{language}} 挑选。听写在这台设备上运行；聊天和 AI 笔记使用你的组织选择的服务。",
+        "computer": {
+          "chip": "芯片",
+          "processor": "处理器",
+          "memory": "内存",
+          "graphics": "图形",
+          "builtIn": "芯片内置",
+          "memoryValue": "{{gb}} GB",
+          "mac": "Mac",
+          "windowsLaptop": "Windows 笔记本电脑",
+          "windowsDesktop": "Windows 台式电脑",
+          "linuxLaptop": "Linux 笔记本电脑",
+          "linuxDesktop": "Linux 台式电脑"
+        },
+        "rows": {
+          "dictation": "听写",
+          "cleanup": "文本整理",
+          "assistant": "助手"
+        },
+        "description": {
+          "dictation": "在任何应用中把语音转成文字",
+          "cleanup": "去除语气词并修正语法",
+          "assistant": "回答问题并执行你的请求"
+        },
+        "badge": {
+          "optional": "可选",
+          "cloud": "推荐使用云端"
+        },
+        "line": {
+          "requiredByOrganization": "你的组织要求使用",
+          "organizationModelsUnrunnable": "你的组织批准的模型都无法在此电脑上运行",
+          "languageNotLocal": "Whisper 无法转写{{languages}}，因此会自行检测语言。Sarvam AI 等云服务提供商支持更多语言。",
+          "offToFit": "已关闭，以适应这台电脑的可用空间",
+          "failed": "无法下载。请检查网络连接后重试"
+        },
+        "unavailable": {
+          "notEnoughMemory": "内存不足",
+          "exceedsMemory": "超出这台电脑的内存上限",
+          "memoryUnread": "无法检测内存",
+          "organization": "此电脑上不可用",
+          "memoryMac": "{{model}} 需要 {{needed}} GB 内存，这台 Mac 只有 {{have}} GB",
+          "memoryComputer": "{{model}} 需要 {{needed}} GB 内存，这台电脑只有 {{have}} GB",
+          "memoryUnreadLine": "{{model}} 需要 {{needed}} GB 内存。如果这台电脑有这么多内存，可以稍后在设置中开启"
+        },
+        "button": {
+          "download": "下载模型",
+          "downloading": "正在下载",
+          "proceed": "继续",
+          "noSpace": "可用空间不足"
+        },
+        "retry": "重试",
+        "retryRow": "重试{{row}}",
+        "downloaded": "已下载",
+        "foot": {
+          "default": "这些设置之后都可以在设置中更改。",
+          "dictationFailed": "需要先下载听写模型才能继续。请在上方重试，或返回选择其他设置。",
+          "dictationUnavailable": "使用你的组织批准的模型，此电脑无法进行听写。请返回选择其他设置。",
+          "finishesInBackground": "其余内容会在你继续后接着下载，准备好后自动开启。",
+          "failedStaysOff": "未能下载的项目将保持关闭。之后可以在设置中添加。",
+          "needsMac": "需要 {{needed}} GB，这台 Mac 有 {{free}} GB 可用空间。",
+          "needsComputer": "需要 {{needed}} GB，这台电脑有 {{free}} GB 可用空间。",
+          "noSpaceMac": "听写需要 {{needed}} GB 可用空间，这台 Mac 只有 {{free}} GB。请释放一些空间后继续。",
+          "noSpaceComputer": "听写需要 {{needed}} GB 可用空间，这台电脑只有 {{free}} GB。请释放一些空间后继续。"
+        }
       }
     },
     "hotkey": {
@@ -438,6 +523,7 @@
       "failed": "无法检查访问权限。",
       "microphone": "在“麦克风”中打开 OpenWhispr。",
       "accessibility": "将 OpenWhispr 拖入“辅助功能”，然后打开开关。",
+      "selectApp": "在“隐私与安全性”中打开“System & App Protection Override”，然后选择 OpenWhispr。",
       "systemAudio": "在“仅系统音频录制”中打开 OpenWhispr。",
       "screenContext": "将 OpenWhispr 拖入“屏幕与系统音频录制”，然后打开开关。",
       "settings": "打开设置",
@@ -581,6 +667,14 @@
     "selfHosted": {
       "endpointHelp": "指向本地网络中兼容 OpenAI 的服务器（例如 Ollama、LM Studio、vLLM 或 llama-server）。"
     },
+    "modelRetiredByProvider": "{{provider}} 已停用 {{from}}。已切换到 {{to}}。",
+    "modelUnavailableSwitched": "{{provider}} 已不再提供 {{from}}。已切换到 {{to}}。",
+    "localModelRetired": "{{from}} 已不再可用，因此已为你切换到 {{to}}。如果尚未下载，请在设置中下载。",
+    "localModelRetiredChooseAnother": "{{from}} 已不再可用。请在设置中选择其他本地模型。",
+    "localModelRetiredKept": "{{from}} 已停用。由于已下载，它仍可继续使用，但无法再次下载。请在设置中选择其他本地模型。",
+    "openai": {
+      "modelRetired": "OpenAI 已停用 {{from}}，已切换至 {{to}}。"
+    },
     "toolCalling": {
       "label": "工具调用",
       "help": "允许模型搜索你的笔记、查看日历等。“自动”会为已知支持工具的模型开启。",
@@ -605,9 +699,24 @@
       "requiresMacOS": "macOS {{version}}+",
       "unavailable": "不可用"
     },
+    "browsedProviderHint": "当前仍在使用 {{current}}。选择一个模型即可切换到 {{provider}}。",
+    "browsedCustomHint": "当前仍在使用 {{current}}。输入模型名称即可切换到你的自定义端点。",
+    "customInUseHint": "当前仍在使用你的自定义端点。选择一个模型即可切换到 {{provider}}。",
+    "providerUnavailable": "此处无法使用 {{provider}}。选择一个模型即可切换服务商。",
     "fallback": {
       "whisperModelDescription": "模型",
       "parakeetModelDescription": "NVIDIA Parakeet 模型"
+    },
+    "sarvam": {
+      "outputMode": "输出模式",
+      "codemix": "混合语言（英文单词保留拉丁字母）",
+      "transcribe": "按原语言转写",
+      "verbatim": "逐字转写",
+      "translate": "翻译成英语",
+      "translit": "转写为拉丁字母"
+    },
+    "elevenlabs": {
+      "keytermsNote": "OpenWhispr 会将词典中符合条件的词条发送给 ElevenLabs。包含这些词条时，ElevenLabs 会加收 20% 的费用。"
     }
   },
   "hooks": {
@@ -618,14 +727,26 @@
         "offline": "你已离线",
         "agentUnavailable": "助手不可用",
         "screenContextSkipped": "已跳过屏幕上下文",
-        "providerRateLimited": "服务商速率限制"
+        "providerRateLimited": "服务商速率限制",
+        "outOfCredits": "余额不足",
+        "micPermissionDenied": "麦克风访问被拒绝",
+        "micNotFound": "未找到麦克风",
+        "micInUse": "麦克风正被占用",
+        "micMuted": "麦克风已静音"
       },
       "errorActions": {
-        "viewTranscript": "查看转录"
+        "viewTranscript": "查看转录",
+        "openSoundSettings": "声音设置",
+        "soundSettingsFailed": "无法打开设置"
       },
       "noAudio": {
         "title": "我们没听清",
         "description": "请检查麦克风后重试。"
+      },
+      "commandAccountChanged": {
+        "title": "指令未获回答",
+        "description": "处理完成前账户已切换。其转录内容保存在你说出它时所用账户的历史记录中。",
+        "descriptionNotSaved": "处理完成前账户已切换。请再说一遍，以便现在提问。"
       },
       "micDisconnected": {
         "title": "麦克风已断开",
@@ -642,18 +763,27 @@
       },
       "errorDescriptions": {
         "providerRateLimited": "你的转录服务商限制了请求频率。请稍候再试。",
+        "openRouterOutOfCredits": "你的 OpenRouter 账户余额不足。请在 openrouter.ai 充值后重试。",
         "agentReasoningFailed": "语音助手无法处理该命令，已改为插入原始转录文本。",
         "screenContextSkipped": "截图无法发送，因此已在没有屏幕上下文的情况下执行你的命令。",
+        "managedRequestRejected": "您组织的转录服务拒绝了此音频（HTTP {{status}}）。请重试或联系管理员。",
+        "managedResponseMalformed": "您组织的转录服务返回了 OpenWhispr 无法读取的响应。请重试或联系管理员。",
+        "managedChunkTooLarge": "无法将此音频拆分得足够小以供您组织的转录服务使用。请联系管理员。",
         "cleanupTruncated": "AI 模型的输出长度达到上限，未能完成听写清理。",
         "cleanupDuplicated": "AI 清理重复了转录内容。已保留原始文本。",
         "cleanupEmptyReply": "AI 模型返回了空响应，没有生成清理后的文本。",
+        "micPermissionDenied": "请在系统设置中授予麦克风权限，然后重试。",
+        "micNotFound": "未检测到麦克风。请连接麦克风后重试。",
+        "micInUse": "麦克风正被其他应用程序使用。请关闭其他应用后重试。",
+        "micInUseWindows": "请关闭正在使用麦克风的应用后重试。要阻止应用独占麦克风，请打开 Windows 设置 → 系统 → 声音 → 更多声音设置（Windows 10 中为“声音控制面板”）→ 录制。在麦克风的“属性 → 高级”中，取消勾选“允许应用程序独占控制该设备”。应用更改，关闭“声音”窗口并返回文本输入框后再重试。",
+        "micMuted": "您的麦克风一直处于静音状态，未采集到音频。请检查声音输入设置后重试。",
         "selfHostedNotConfigured": "自托管转写服务器未配置或其 URL 无效。请在“设置 → 语音转文字”中更新。"
       },
       "translationFallback": {
         "unreachableTitle": "翻译不可用",
-        "unreachableDescription": "你的口述内容已按原文粘贴，未经翻译。请检查翻译设置。",
+        "unreachableDescription": "你的口述内容保持原语言，未经翻译。请检查翻译设置。",
         "failedTitle": "翻译失败",
-        "failedDescription": "已粘贴原始文本。你可以在历史记录中重试。"
+        "failedDescription": "你的口述内容保持原语言，未经翻译。你可以在历史记录中重试。"
       },
       "pushForceStopped": {
         "title": "转录内容未粘贴",
@@ -688,7 +818,10 @@
         "manualPaste": "点击下方按钮复制文本，然后按 {{shortcut}} 粘贴。",
         "openSettings": "打开设置",
         "copyToClipboard": "复制到剪贴板",
-        "copyFailed": "复制失败"
+        "copyFailed": "复制失败",
+        "copiedTitle": "已复制，未粘贴",
+        "copiedDescription": "文本已复制到剪贴板。自动粘贴需要辅助功能权限。按 {{shortcut}} 可手动粘贴。",
+        "dontShowAgain": "不再提示"
       },
       "pasteFailed": {
         "title": "无法自动粘贴"
@@ -735,6 +868,7 @@
         "tlsError": "证书错误 — 您的网络可能使用了阻止下载的SSL检查。请尝试从其他网络下载。",
         "unknown": "未知错误"
       },
+      "verifying": "正在验证 {{model}}",
       "downloadFailed": {
         "title": "下载失败"
       },
@@ -1020,7 +1154,8 @@
     "groups": {
       "app": "应用",
       "aiModels": "AI 模型",
-      "system": "系统"
+      "system": "系统",
+      "workspace": "工作区"
     },
     "sections": {
       "general": {
@@ -1050,6 +1185,22 @@
       "system": {
         "description": "更新、存储与开发者工具",
         "label": "系统"
+      },
+      "workspaceGeneral": {
+        "label": "常规",
+        "description": "工作区名称和图标"
+      },
+      "workspacePeople": {
+        "label": "人员",
+        "description": "成员和团队"
+      },
+      "workspaceTeamspaces": {
+        "label": "Teamspace",
+        "description": "共享笔记"
+      },
+      "workspaceDeveloper": {
+        "label": "开发者",
+        "description": "工作区 API 密钥"
       }
     },
     "title": "设置"
@@ -1064,7 +1215,7 @@
       },
       "examplesTitle": "示例",
       "helper": "选一个简短、说起来自然的名字",
-      "howItWorksDescription": "当你说“Hey {{agentName}}”并跟上指令时，选中的文本会安全地替换为结果。启用自动粘贴后，如果可编辑文本框已获得焦点，回答会粘贴到光标处；否则会在悬浮助手面板中打开。",
+      "howItWorksDescription": "当你说“Hey {{agentName}}”并跟上指令时，选中的文本会安全地替换为结果。其他请求会在助手窗口中打开。",
       "howItWorksTitle": "工作原理",
       "instructionMode": "指令",
       "placeholder": "例如 Jarvis、Nova、Atlas...",
@@ -1078,6 +1229,19 @@
     },
     "aiModels": {
       "description": "整理转录文本、处理指令、修正错误，同时保留你的语气风格。",
+      "assemblyAiCleanup": {
+        "pickerOn": "AssemblyAI Dictation 已包含标准文本整理。",
+        "pickerOff": "文本整理已关闭。OpenWhispr 将粘贴你的原话。",
+        "description": "AssemblyAI 会同时返回润色后的文本和原话。开启文本整理可粘贴润色后的文本，关闭则粘贴原话。",
+        "standard": "标准听写整理",
+        "included": "已包含在听写模型中，无需单独的整理模型。",
+        "advanced": "高级整理",
+        "summary": "为自定义提示词和语气与风格保存的服务商",
+        "advancedHelp": "AssemblyAI 负责标准听写整理。请选择 OpenWhispr 在应用自定义提示词或语气与风格时使用的服务商。",
+        "saved": "已保存",
+        "modelNeeded": "需要本地整理模型",
+        "modelHelp": "请选择并下载本地整理模型，以应用所选语气或自定义提示词。标准整理由 AssemblyAI 提供。"
+      },
       "enableTextCleanup": "启用文本整理",
       "enableTextCleanupDescription": "AI 去除语气词，修正语法和标点",
       "modes": {
@@ -1104,6 +1268,14 @@
       "dataManagementTitle": "数据管理",
       "modelCache": "模型缓存",
       "open": "打开",
+      "retiredModels": {
+        "label": "已停用的模型",
+        "description": "这些模型已不再提供，但仍保留在磁盘上：{{models}}。",
+        "remove": "移除",
+        "confirmTitle": "移除已停用的模型？",
+        "confirmDescription": "这会删除目录中不再提供的模型文件。其他已下载的模型会保留。",
+        "failedDescription": "部分文件无法移除。模型可能仍在使用中；请重启应用后重试。"
+      },
       "removeModels": {
         "confirmText": "删除模型",
         "description": "这将删除所有本地缓存的 Whisper 模型（{{path}}）并释放磁盘空间。你可以从模型选择器中重新下载。",
@@ -1180,10 +1352,10 @@
         "resetToDefault": "重置为 {{hotkey}}",
         "title": "听写快捷键",
         "linuxPttPermissionTitle": "按住说话需要额外设置",
-        "linuxPttPermissionDescription": "运行此命令并重新登录：sudo usermod -aG input $USER",
+        "linuxPttPermissionDescription": "运行此命令，然后退出 Linux 用户会话并重新登录：sudo usermod -aG input $USER",
         "linuxPttSetupTitle": "按住说话需要设置",
         "linuxPttSetupDescription": "您的用户需要访问键盘输入设备的权限。",
-        "linuxPttSetupNote": "运行命令后，请注销并重新登录。",
+        "linuxPttSetupNote": "运行命令后，请退出 Linux 用户会话，然后重新登录。",
         "hyprlandConfigWriteWarningTitle": "Hyprland 键绑定不会持久保存",
         "hyprlandConfigWriteWarningDescription": "OpenWhispr 无法写入 {{path}}，因此键绑定不会在 Hyprland 配置重新加载后保留。请确保该文件存在且可写。",
         "hyprlandUnbindDescription": "在 Hyprland 上，OpenWhispr 会占用所选快捷键。OpenWhispr 注册快捷键时，任何使用相同组合键的现有 Hyprland 绑定都会被解除。"
@@ -1197,7 +1369,7 @@
       },
       "voiceAgentHotkey": {
         "title": "语音助手快捷键",
-        "description": "说出指令，助手会使用你的笔记、日历和网页工具。回答会粘贴到已聚焦的可编辑光标处、替换选中文本，或在悬浮面板中打开。"
+        "description": "说出请求，助手会在自己的窗口中回答，并使用你的笔记、日历和网页工具。事先选中的文本会作为上下文一并发送。"
       },
       "microphone": {
         "description": "选择用于听写的输入设备",
@@ -1217,6 +1389,9 @@
         "disableAllDescription": "静音除错误消息外的所有内容",
         "meetingDetection": "会议检测",
         "meetingDetectionDescription": "检测到会议时通知您以便开始录音",
+        "ignoredApps": "已忽略的应用",
+        "ignoredAppsDescription": "这些应用使用麦克风时，会议检测不会提示",
+        "stopIgnoringApp": "取消忽略",
         "calendarReminders": "日历提醒",
         "calendarRemindersDescription": "预定会议即将开始时通知您"
       },
@@ -1356,6 +1531,8 @@
     "privacy": {
       "description": "选择 OpenWhispr 在此设备上保留哪些内容。",
       "title": "隐私",
+      "modelListUpdates": "模型列表更新",
+      "modelListUpdatesDescription": "每 15 分钟检查 GitHub 上 OpenWhispr 的公开模型列表，获取新增和已停用的模型。更改将在重启后完全生效。",
       "dictationHistoryTitle": "听写历史",
       "meetingsTitle": "会议",
       "storageTitle": "已存储的音频",
@@ -1376,6 +1553,9 @@
       "audioStorageFiles": "{{count}} 个文件，{{size}}",
       "audioStorageEmpty": "没有存储的音频文件",
       "clearAllAudio": "清除所有音频",
+      "audioStorageHistoryFiles": "此历史记录中有 {{count}} 个文件，{{size}}",
+      "audioStorageHistoryEmpty": "此历史记录中没有音频文件",
+      "clearHistoryAudio": "清除音频",
       "clearAllAudioConfirm": "删除所有已存储的音频文件？此操作无法撤销。",
       "saveDiscarded": "保存已放弃的听写",
       "saveDiscardedDescription": "使用 Escape 取消听写时，将其音频保留在历史记录中以便恢复。需要开启听写历史和听写音频。"
@@ -1502,16 +1682,351 @@
       "endpointUrl": "端点 URL",
       "serverUrl": "服务器 URL",
       "apiKeyOptional": "API Key（可选）",
+      "headers": "HTTP 请求头",
+      "headersHelp": "随每个发往此服务器的请求一起发送，例如网关要求的 API 密钥。",
+      "headerName": "请求头名称",
+      "headerValue": "请求头值",
+      "removeHeader": "删除",
+      "addHeader": "添加请求头",
+      "unauthorized": "你的服务器拒绝了请求（401/403）。请检查下方的请求头或服务器的认证设置。",
+      "headerErrors": {
+        "missingName": "请输入请求头名称。",
+        "invalidName": "请求头名称不能包含空格、冒号或其他分隔符。",
+        "reserved": "OpenWhispr 会自行设置此请求头。",
+        "invalidValue": "此值包含请求头无法携带的字符，例如弯引号。"
+      },
       "apiKeyHelp": "作为 Bearer 令牌发送。所有转录服务器设置共用此密钥。",
       "modelHelp": "选择服务器列出的模型，或输入其 ID。留空则使用服务器的默认模型。",
       "modelsUnavailable": "无法获取此服务器的模型列表，请直接输入模型 ID。",
       "meetingUrlHelp": "留空则使用听写服务器。",
       "previewUnavailable": "实时预览需要本地模型。自托管服务器会在停止后返回转录内容。"
+    },
+    "billing": {
+      "addSeats": {
+        "title": "添加席位",
+        "invoiceDate": "下期账单 · {{date}}",
+        "quantity": "要添加的席位数",
+        "decrease": "减少席位",
+        "increase": "增加席位",
+        "now": "当前",
+        "after": "添加后",
+        "inUse": "使用中",
+        "pending": "已预留席位",
+        "available": "可用",
+        "total": "席位总数",
+        "price": "价格",
+        "perMonth": "{{price}} / 席位 / 月",
+        "proration": "计入下期账单",
+        "confirm_one": "添加 {{count}} 个席位",
+        "confirm_other": "添加 {{count}} 个席位",
+        "adding": "正在添加…",
+        "failure": "无法确认席位变更。正在检查当前席位总数。",
+        "success": "{{workspace}} 现有 {{count}} 个席位。",
+        "limitReached": "工作区已达到席位上限。",
+        "occupancyMinimum": "席位总数必须至少为 {{minimum}}，以容纳已占用的席位。",
+        "previewFailed": "无法加载席位价格。"
+      },
+      "free": {
+        "inviteTeammates": "邀请团队成员",
+        "upgradeToBusiness": "升级到 Business",
+        "proHint": "只有你一个人？Pro 每月 {{price}}。",
+        "viewPersonal": "查看个人方案",
+        "countFailed": "无法查看此工作区中的成员。"
+      },
+      "errors": {
+        "noTeammates": "开通 Business 前，请先邀请一位团队成员。"
+      },
+      "picker": {
+        "label": "显示的套餐",
+        "personal": "个人",
+        "workspaces": "工作区",
+        "loadFailed": "无法加载工作区"
+      },
+      "workspaceUnavailable": {
+        "title": "工作区套餐不可用",
+        "description": "你的访问权限未受影响。"
+      },
+      "tiles": {
+        "upgradeWorkspace": "升级工作区",
+        "createWorkspace": "创建工作区"
+      },
+      "plans": {
+        "pricePerMonth": "{{price}} / 月",
+        "pricePerMonthYearly": "{{price}} / 月，按年计费",
+        "pricePerSeat": "{{price}} / 席位 / 月",
+        "pricePerSeatYearly": "{{price}} / 席位 / 月，按年计费",
+        "yourPlan": "您的方案",
+        "pro": {
+          "includes": "包含 Free 全部功能，另加",
+          "features": {
+            "unlimitedCloud": "无限云端转录",
+            "syncDevices": "跨设备同步",
+            "publicLinks": "笔记公开链接",
+            "apiMcp": "个人 API 与 MCP 访问",
+            "mobileApp": "移动应用"
+          }
+        },
+        "business": {
+          "includes": "包含 Pro 全部功能，另加",
+          "features": {
+            "workspaceRoles": "工作区角色与成员",
+            "assistantMode": "助手模式",
+            "chatOverData": "与您的数据对话",
+            "prioritySupport": "优先支持"
+          }
+        },
+        "enterprise": {
+          "includes": "包含 Business 全部功能，另加",
+          "features": {
+            "managedCredits": "托管 API 额度",
+            "ssoCompliance": "SSO 与合规",
+            "adminControls": "管理控制与策略",
+            "dedicatedSupport": "专属支持"
+          }
+        }
+      },
+      "personal": {
+        "blocks": {
+          "currentPlan": "当前方案",
+          "usage": "用量",
+          "billingDetails": "账单详情"
+        },
+        "signedOut": {
+          "title": "未登录",
+          "body": "登录后即可查看您的方案。"
+        },
+        "failed": {
+          "title": "方案不可用",
+          "body": "您的访问权限不受影响。"
+        },
+        "actions": {
+          "cancelTrial": "取消试用",
+          "cancelBusiness": "取消 Business",
+          "keepPlan": "保留 {{plan}}",
+          "subscribePro": "订阅 Pro",
+          "manageBilling": "管理账单",
+          "updatePayment": "更新付款方式",
+          "cancelPro": "取消 Pro"
+        },
+        "usage": {
+          "cloudTranscription": "云端转录",
+          "unlimited": "无限制",
+          "wordsValue": "{{used}} / {{limit}} 个词",
+          "wordsLeft": "过去 7 天还剩 {{remaining}} 个词",
+          "rolling": "按过去 7 天计算。本地模型和您自己的 API 密钥不受限制。",
+          "limitReached": "已达上限。本地模型和您自己的 API 密钥仍可使用。"
+        },
+        "stores": {
+          "appStore": "App Store",
+          "playStore": "Google Play",
+          "unknown": "您手机的应用商店"
+        },
+        "badges": {
+          "stripeTrial": "试用期",
+          "trial_one": "试用 · 剩余 {{count}} 天",
+          "trial_other": "试用 · 剩余 {{count}} 天",
+          "pastDue": "逾期未付",
+          "cancelled": "已取消",
+          "yearly": "按年",
+          "monthly": "按月"
+        },
+        "price": {
+          "trialStarts": "{{date}}开始计费",
+          "trialYearlyStarts": "{{date}}起按年计费",
+          "free": "$0",
+          "billedYearly": "按年计费"
+        },
+        "banners": {
+          "endingDated": {
+            "title": "{{plan}} 将于{{date}}结束",
+            "body": "你可以在账单门户保留当前方案。"
+          },
+          "ending": {
+            "title": "{{plan}} 已安排终止",
+            "body": "你可以在账单门户保留当前方案。"
+          },
+          "paymentFailedRetry": {
+            "title": "付款失败",
+            "body": "付款成功前适用免费方案的限额。下次重试日期为{{date}}。"
+          },
+          "coveredPastDue": {
+            "title": "{{workspace}} 已为您提供权益",
+            "body": "请在账单门户中查看失败的付款。"
+          },
+          "coveredPastDueUnnamed": {
+            "title": "已有工作区为您提供权益",
+            "body": "请在账单门户中查看失败的付款。"
+          },
+          "coveredStripeTrial": {
+            "title": "{{workspace}} 已为您提供权益",
+            "body": "Pro 试用结束后将转为付费订阅。"
+          },
+          "coveredStripeTrialUnnamed": {
+            "title": "已有工作区为您提供权益",
+            "body": "Pro 试用结束后将转为付费订阅。"
+          },
+          "coveredPaying": {
+            "title": "{{workspace}} 已为您提供权益",
+            "body": "您仍在为 {{plan}} 付费。"
+          },
+          "coveredPayingUnnamed": {
+            "title": "已有工作区为您提供权益",
+            "body": "您仍在为 {{plan}} 付费。"
+          },
+          "coveredStore": {
+            "title": "{{workspace}} 已为您提供权益",
+            "body": "你可以在手机的应用商店中查看 {{plan}} 的购买记录。"
+          },
+          "coveredStoreUnnamed": {
+            "title": "已有工作区为您提供权益",
+            "body": "你可以在手机的应用商店中查看 {{plan}} 的购买记录。"
+          },
+          "covered": {
+            "title": "{{workspace}} 为您提供权益",
+            "body": "您的工作区席位让您在这里也能无限使用。"
+          },
+          "coveredUnnamed": {
+            "title": "工作区为您提供权益",
+            "body": "您的工作区席位让您在这里也能无限使用。"
+          },
+          "paymentFailed": {
+            "title": "付款失败",
+            "body": "付款成功前将适用 Free 的限额。"
+          },
+          "storeRenewalFailed": {
+            "title": "续订失败",
+            "body": "您手机的应用商店正在重试。请在那里更新付款方式。"
+          },
+          "weeklyLimit": {
+            "title": "已达每周上限",
+            "body": "随着 7 天前的词移出统计，云端转录会逐步恢复。本地模型和您自己的 API 密钥仍可使用。"
+          }
+        },
+        "details": {
+          "nextInvoice": "下期账单",
+          "finalInvoice": "最终账单",
+          "firstInvoice": "首张账单",
+          "nextRetry": "下次重试扣款",
+          "amountDue": "应付金额",
+          "ends": "结束日期",
+          "ended": "已结束",
+          "billingContact": "账单联系人",
+          "periodEnds": "当前周期结束",
+          "billedThrough": "计费渠道",
+          "accessUntil": "可用至"
+        }
+      },
+      "workspace": {
+        "managedAccount": "托管账户",
+        "billingDetails": "账单详情",
+        "workspaceDetails": "工作区详情",
+        "badges": {
+          "trial_one": "试用 · 剩余 {{count}} 天",
+          "trial_other": "试用 · 剩余 {{count}} 天",
+          "trialUndated": "试用",
+          "pastDue": "逾期未付",
+          "unpaid": "未付款",
+          "incomplete": "未完成",
+          "cancelled": "已取消",
+          "paused": "已暂停"
+        },
+        "interval": {
+          "monthly": "月付",
+          "annual": "年付"
+        },
+        "planLine": {
+          "seatPrice": "每席位每月 {{price}}",
+          "customPricing": "定制定价",
+          "free": "$0",
+          "invoicedByOpenWhispr": "由 OpenWhispr 开具发票",
+          "paidBy": "由 {{workspace}} 付费",
+          "personalApplies": "适用您的个人方案"
+        },
+        "actions": {
+          "manageBilling": "管理账单",
+          "updatePayment": "更新付款方式",
+          "finishCheckout": "完成结账",
+          "keepPlan": "保留 {{plan}}",
+          "resubscribe": "重新订阅",
+          "openConsole": "打开控制台",
+          "upgradeEnterprise": "升级到 Enterprise",
+          "viewPersonal": "查看个人方案",
+          "copyEmail": "复制邮箱"
+        },
+        "banners": {
+          "ends": {
+            "title": "{{plan}} 将于 {{date}} 结束",
+            "body": "在此之前，成员仍可使用 {{plan}}。"
+          },
+          "endsUndated": {
+            "title": "{{plan}} 即将结束",
+            "body": "当前周期结束前，成员仍可使用 {{plan}}。"
+          },
+          "paymentFailed": {
+            "title": "付款失败",
+            "body": "请更新付款方式，为成员恢复 {{plan}}。"
+          },
+          "paused": {
+            "title": "{{plan}} 已暂停",
+            "body": "付款成功前，成员使用各自的个人方案。"
+          },
+          "checkoutIncomplete": {
+            "title": "结账未完成",
+            "body": "完成结账即可为成员开通 {{plan}}。"
+          },
+          "ended": {
+            "title": "{{plan}} 已于 {{date}} 结束",
+            "body": "成员已恢复使用各自的个人方案。"
+          },
+          "endedUndated": {
+            "title": "{{plan}} 已结束",
+            "body": "成员已恢复使用各自的个人方案。"
+          },
+          "memberPaymentProblem": {
+            "title": "{{workspace}} 的付款出现问题",
+            "body": "工作区付款成功前，您使用的是个人方案。"
+          },
+          "memberPaused": {
+            "title": "{{workspace}} 的方案已暂停",
+            "body": "恢复之前，适用您的个人方案。"
+          }
+        },
+        "usage": {
+          "seats": "席位",
+          "members": "成员",
+          "noSeatsLeft": "没有剩余席位",
+          "noSeatsLeftWithInvites_one": "没有剩余席位 · {{count}} 个待接受邀请",
+          "noSeatsLeftWithInvites_other": "没有剩余席位 · {{count}} 个待接受邀请",
+          "pendingInvites_one": "{{count}} 个待接受邀请",
+          "pendingInvites_other": "{{count}} 个待接受邀请"
+        },
+        "details": {
+          "nextInvoice": "下一张账单",
+          "nextRetry": "下次扣款尝试",
+          "amountDue": "应付金额",
+          "billingContact": "账单联系人",
+          "finalInvoice": "最终账单",
+          "firstInvoice": "首张账单",
+          "ends": "结束日期",
+          "ended": "结束于",
+          "billing": "计费",
+          "periodEnds": "当前周期结束",
+          "workspace": "工作区",
+          "yourRole": "您的角色",
+          "yourSeat": "您的席位",
+          "managedBy": "管理者",
+          "invoicedByOpenWhispr": "由 OpenWhispr 开具发票",
+          "paidSeat": "付费席位",
+          "noPaidSeat": "无付费席位"
+        }
+      }
     }
   },
   "models": {
     "learnMore": "了解更多",
     "noneAvailable": "没有可用的模型",
+    "legacy": "旧版",
+    "legacyHint": "已不再提供。切换到其他模型后将不再显示。",
     "descriptions": {
       "cohere": {
         "cohere_transcribe_03_2026": "最准确的本地语音识别(平均 WER 5.42%,支持 14 种语言)。不支持自动语言检测"
@@ -1521,7 +2036,8 @@
         "parakeet_unified_en_0_6b": "仅英语 ASR，最先进的准确度（平均 WER 5.91%）",
         "nemotron_speech_streaming_en_0_6b": "NVIDIA Nemotron 英语流式语音识别",
         "nemotron_3_5_asr_streaming_0_6b": "NVIDIA Nemotron 多语言流式语音识别，自动语言检测（15 种语言）",
-        "orukeet": "针对多语言语音识别微调的 Parakeet"
+        "orukeet": "针对多语言语音识别微调的 Parakeet",
+        "parakeet_tdt_110m_en": "适用于低配设备的轻量英语 ASR，带标点"
       },
       "whisper": {
         "tiny": "最快速度，较低质量",
@@ -1529,7 +2045,9 @@
         "small": "更好质量，较慢速度",
         "medium": "高质量",
         "large": "最佳质量，最慢速度",
-        "turbo": "快速且质量良好"
+        "turbo": "快速且质量良好",
+        "large_q5": "下载大小仅为三分之一的 Large",
+        "turbo_q5": "下载大小仅为三分之一的 Turbo"
       },
       "local": {
         "qwen_qwen3_5_9b_q4_k_m": "强大的混合模型",
@@ -1566,7 +2084,17 @@
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "Liquid AI 的 MoE 模型，仅 1.5B 激活参数即可实现高质量",
         "liquidai_lfm2_2_6b_q4_k_m": "更高质量清理的均衡 LFM2 模型",
         "liquidai_lfm2_5_350m_q8_0": "超轻量模型，快速清理听写文本",
-        "liquidai_lfm2_5_230m_q8_0": "微型模型，低配硬件也能即时清理"
+        "liquidai_lfm2_5_230m_q8_0": "微型模型，低配硬件也能即时清理",
+        "liquidai_lfm3_1_7b_qad_q4_0": "Liquid AI 最新的小型模型",
+        "liquidai_lfm3_vl_2b_qad_q4_0": "Liquid AI 的 LFM3 视觉模型，此处用于文本",
+        "liquidai_lfm3_omni_2b_q4_0": "Liquid AI 的 LFM3 多模态模型，此处用于文本",
+        "qwen_qwen3_5_0_8b_q4_k_m": "超小型 Qwen3.5，清理速度最快",
+        "qwen_qwen3_8_27b_q4_k_m": "适用于 32 GB 设备的最强 Qwen 模型",
+        "qwen_qwen3_6_35b_a3b_q4_k_m": "快速的混合专家模型，3B 激活参数",
+        "mistral_ministral_3_14b_instruct_2512_q4_k_m": "Mistral 的 14B 模型，支持工具调用，256K 上下文",
+        "mistral_ministral_3_8b_instruct_2512_q4_k_m": "无思考过程的快速模型，适用于清理与工具调用",
+        "mistral_ministral_3_3b_instruct_2512_q4_k_m": "小巧快速，适合听写文本清理",
+        "gemma_gemma_4_12b_it_qat_q4_0": "Google 官方 QAT 构建，最适合 16 GB 设备"
       },
       "diarization": {
         "segmentation": "用于说话人分离的语音边界检测",
@@ -1578,17 +2106,35 @@
       "contextTooLargeGeneric": "内容过长，{{model}} 无法在这台电脑上读取。请改用云端模型，或对更短的选区执行该操作。",
       "localServerUnavailable": "无法在这台电脑上启动 {{model}}。请重试，或改用云端模型。",
       "localModelBusy": "本地模型仍在处理另一个请求。请等待其完成后再试。"
+    },
+    "policy": {
+      "guidance": "组织已批准这些模型。请选择适合你电脑的模型。",
+      "notApproved": "未获组织批准",
+      "noneSupported": "组织未批准此应用版本支持的任何本地模型。请更新 OpenWhispr 或联系管理员。",
+      "emptyIntersection": "你的工作区没有共同批准的本地模型。请联系管理员。",
+      "modelBlocked": "请选择组织批准的本地模型。",
+      "modeBlocked": "组织已禁用本地处理。",
+      "unresolved": "无法获取工作区策略。请连接网络后重试。",
+      "versionBlocked": "请更新 OpenWhispr 以使用组织批准的模型。",
+      "updateRequired": "需要更新",
+      "unavailable": "暂不可用",
+      "installedTitle": "已安装的本地模型",
+      "installedHint": "组织已禁用本地处理，因此这些模型无法运行。它们会保留在你的电脑上，直到你将其删除。",
+      "chooseModel": "选择本地模型"
     }
   },
   "notes": {
     "mutationErrors": {
       "folderNameRequired": "请输入文件夹名称。",
       "folderAlreadyExists": "已存在同名文件夹。",
+      "folderNameTakenIn": "“{{name}}”已在“{{parent}}”中使用。每个空间中的文件夹名称只能使用一次。",
+      "folderNameTakenTopLevel": "“{{name}}”已在顶层使用。每个空间中的文件夹名称只能使用一次。",
+      "reservedSubfolderName": "“{{name}}”是私密中默认文件夹的名称，子文件夹不能使用。",
       "folderNotFound": "找不到该文件夹。",
       "defaultFolderImmutable": "无法更改默认文件夹。",
       "spaceNameRequired": "请输入空间名称。",
       "spaceNotFound": "找不到该空间。",
-      "privateSpaceImmutable": "无法更改你的个人空间。",
+      "privateSpaceImmutable": "“私密”无法更改。",
       "generic": "无法完成更改，请重试。"
     },
     "sidebar": {
@@ -1596,13 +2142,46 @@
       "templatesAndActions": "模板和操作"
     },
     "spaces": {
-      "privateSpaces": "私人笔记",
-      "personal": "个人",
+      "privateSpaces": "私密",
+      "personal": "私密",
+      "stillViaTeams": "你仍可通过 {{teams}} 访问 {{space}}。",
+      "copyToPrivate": "复制到私密",
+      "moveToWorkspacePrivate": "移动到 {{workspace}} › 私密",
+      "workspacePrivate": "{{workspace}} › 私密",
+      "confirmCopyTitle": "复制到私密？",
+      "confirmCopy": "笔记仍保留在 {{space}} 中。",
+      "copiedToPrivate": "已复制到“私密”",
+      "couldNotCopyNote": "无法复制笔记",
+      "openCopy": "打开",
+      "noteAlreadyInTeam": "“{{title}}”已在 {{space}} 中。如需保留私密副本，请使用“复制到私密”。",
+      "folderAlreadyInTeam": "“{{name}}”已在 {{space}} 中。如需保留私密副本，请对其中的笔记使用“复制到私密”。",
+      "workspacesLoading": "工作区仍在加载中，请稍后再试。",
+      "cantMoveIntoLegacy": "{{space}} 不属于任何工作区，无法将笔记移入其中。",
+      "confirmMoveInFolderSubfolders": "{{space}} 中的所有人都将能查看和编辑此文件夹，包括其中的 {{subfolders}}和 {{notes}}。此后文件夹及其笔记将无法移出 Teamspace。",
+      "confirmMoveInSubfolder": "{{space}} 中的所有人都将能查看和编辑此子文件夹及其笔记。它将成为 {{space}} 中的顶层文件夹，此移动无法撤销。",
       "moved": "已将“{{title}}”移动到 {{target}}",
       "couldNotMoveNote": "无法移动笔记",
       "undo": "撤销",
       "noteCount_one": "{{count}} 条笔记",
       "noteCount_other": "{{count}} 条笔记"
+    },
+    "deviceNotes": {
+      "title": "在此设备上",
+      "info": "这些笔记尚未分配给任何账户。移动笔记即可保留并编辑。",
+      "infoLabel": "关于此设备上的笔记",
+      "moveNote": "移动到我的私密",
+      "moveFolder": "将文件夹移动到我的私密",
+      "moveAll": "全部移动到我的私密",
+      "moveAllTo": "全部移动到文件夹",
+      "moved": "已移动到你的私密",
+      "movedCount_one": "已将 {{count}} 条笔记移动到你的私密",
+      "movedCount_other": "已将 {{count}} 条笔记移动到你的私密",
+      "moveFailed": "无法移动此笔记",
+      "moveFolderFailed": "无法移动这些笔记",
+      "banner": "此笔记尚未分配给任何账户。",
+      "notesHeading": "笔记",
+      "summaryHeading": "AI 摘要",
+      "transcriptHeading": "转录"
     },
     "folders": {
       "defaults": {
@@ -1612,13 +2191,19 @@
       },
       "soon": "即将推出",
       "folderName": "文件夹名称",
+      "topLevel": "顶层",
       "couldNotCreate": "无法创建文件夹",
       "couldNotRename": "无法重命名文件夹",
+      "couldNotMove": "无法移动文件夹",
       "couldNotDelete": "无法删除文件夹",
       "deleteTitle": "删除文件夹？",
       "deleteDescription": "这将永久删除「{{name}}」及其 {{count}} 条笔记。此操作无法撤销。",
       "deleteDescriptionEmpty": "这将永久删除「{{name}}」。此操作无法撤销。",
-      "deleteConfirm": "删除文件夹和笔记"
+      "deleteDescriptionSubfolders": "这将永久删除「{{name}}」，包括其中的 {{subfolders}}和 {{notes}}。此操作无法撤销。",
+      "subfolderCount_one": "{{count}} 个子文件夹",
+      "subfolderCount_other": "{{count}} 个子文件夹",
+      "deleteConfirm": "删除文件夹和笔记",
+      "recordingInFolder": "此文件夹中的“{{title}}”正在录制。请先停止录制，再删除文件夹。"
     },
     "list": {
       "title": "笔记",
@@ -1652,7 +2237,9 @@
       "transcriptEmptyDescription": "开始录音后，所说的一切都会显示在这里。",
       "startRecording": "开始录制",
       "generateSummary": "生成 AI 摘要",
+      "generateWithTemplate": "使用{{template}}生成",
       "startWriting": "开始书写...",
+      "tabToLeave": "按 Esc，再按 Tab 或 Shift+Tab 离开编辑器。",
       "staleIndicator": "内容在增强后已更改",
       "transcript": "转录",
       "notes": "你的笔记",
@@ -1686,7 +2273,125 @@
         "taskList": "清单",
         "blockquote": "引用",
         "table": "插入表格"
-      }
+      },
+      "blocks": {
+        "groups": {
+          "basic": "基础",
+          "blocks": "区块",
+          "style": "样式",
+          "tools": "工具"
+        },
+        "slash": {
+          "heading": "标题 {{level}}",
+          "bulletList": "项目符号列表",
+          "orderedList": "编号列表",
+          "taskList": "复选框任务",
+          "quote": "引用",
+          "divider": "分隔线",
+          "table": "表格",
+          "codeBlock": "代码块",
+          "codeHint": "语法着色",
+          "noteLink": "链接笔记",
+          "noteLinkHint": "或输入 [[",
+          "toggle": "折叠块",
+          "callout": "标注：{{type}}",
+          "toc": "目录",
+          "mathBlock": "数学公式块",
+          "inlineMath": "行内公式",
+          "inlineMathHint": "或输入 $$x^2$$",
+          "emoji": "表情",
+          "emojiHint": "或输入 :smile:",
+          "highlight": "高亮",
+          "subscript": "下标",
+          "superscript": "上标",
+          "color": "文字颜色：{{name}}",
+          "font": "字体：{{name}}",
+          "ruby": "注音",
+          "rubyHint": "在文字上方显示读音",
+          "align": "对齐：{{dir}}",
+          "find": "查找和替换",
+          "invisible": "显示/隐藏不可见字符"
+        },
+        "callout": {
+          "note": "注意",
+          "tip": "提示",
+          "important": "重要",
+          "warning": "警告",
+          "caution": "小心"
+        },
+        "colors": {
+          "default": "默认",
+          "red": "红色",
+          "orange": "橙色",
+          "yellow": "黄色",
+          "green": "绿色",
+          "blue": "蓝色",
+          "purple": "紫色",
+          "gray": "灰色"
+        },
+        "fonts": {
+          "default": "默认",
+          "serif": "衬线",
+          "monospace": "等宽"
+        },
+        "align": {
+          "left": "左对齐",
+          "center": "居中",
+          "right": "右对齐",
+          "justify": "两端对齐"
+        },
+        "prompt": {
+          "latexBlock": "LaTeX，例如 \\sum_{i=1}^n x_i",
+          "latexInline": "LaTeX，例如 x^2",
+          "emoji": "表情名称，例如 rocket",
+          "reading": "读音，例如 かんじ",
+          "textReading": "文字|读音，例如 漢字|かんじ",
+          "apply": "Enter 应用 · Esc 取消",
+          "mathEdit": "Enter 保存 · Esc 取消 · 留空则删除"
+        },
+        "toolbar": {
+          "highlight": "高亮",
+          "subscript": "下标",
+          "superscript": "上标",
+          "color": "文字颜色",
+          "font": "字体",
+          "alignment": "对齐",
+          "ruby": "注音（在文字上方显示读音）"
+        },
+        "find": {
+          "find": "查找",
+          "replace": "替换",
+          "all": "全部",
+          "previous": "上一个",
+          "next": "下一个",
+          "matchCase": "区分大小写",
+          "close": "关闭"
+        },
+        "link": {
+          "header": "链接笔记",
+          "empty": "输入笔记标题…",
+          "create": "链接到“{{title}}”（尚无此笔记）",
+          "open": "打开“{{title}}”",
+          "missing": "没有标题为“{{title}}”的笔记"
+        },
+        "backlinks": {
+          "label": "被以下笔记链接",
+          "more": "另外 {{count}} 条",
+          "untitled": "无标题"
+        },
+        "toc": {
+          "title": "目录",
+          "empty": "添加标题以生成目录。"
+        }
+      },
+      "lostNoteCopy": {
+        "title": "你最近的编辑已保存到新笔记",
+        "description": "“{{title}}”在这些编辑保存前已被删除，因此它们已保存到“私密”中的一条新笔记。",
+        "open": "打开笔记"
+      },
+      "muteMic": "静音麦克风",
+      "unmuteMic": "取消麦克风静音",
+      "micMuted": "麦克风已静音"
     },
     "participants": {
       "attendee": "位参会者",
@@ -1695,6 +2400,25 @@
       "addPlaceholder": "添加参会者...",
       "typeEmail": "输入邮箱以添加...",
       "me": "（我）"
+    },
+    "eventLink": {
+      "selectEvent": "选择日历事件",
+      "searchPlaceholder": "搜索事件…",
+      "back": "返回",
+      "removeEvent": "移除日历事件",
+      "allDay": "全天",
+      "noEventsOnDay": "这一天没有事件",
+      "searchOtherDays": "搜索以查找其他日期的事件",
+      "outsideWindow": "只能关联最近 {{days}} 天内的事件",
+      "noResults": "没有匹配的事件",
+      "noCalendar": "请在“集成”中连接日历以关联事件",
+      "loadFailed": "无法加载日历事件",
+      "join": "加入",
+      "calendar": "日历",
+      "openInGoogle": "在 Google Calendar 中打开",
+      "openInOutlook": "在 Outlook 中打开",
+      "linkedEvent": "日历事件",
+      "unavailable": "此设备上的日历中没有这个事件"
     },
     "upload": {
       "title": "上传音频",
@@ -1760,7 +2484,8 @@
       "urlFileTooLarge": "文件过大，无法下载。最大大小为 500 MB。",
       "urlYoutubeBlocked": "YouTube 暂时阻止了来自您网络的下载。请稍后重试。",
       "customEndpointInvalid": "自定义转写端点未配置或无效。请在设置中更新。",
-      "streamingOnlyProvider": "该服务商仅支持实时转录。请为文件上传和重试选择其他服务商。"
+      "streamingOnlyProvider": "该服务商仅支持实时转录。请为文件上传和重试选择其他服务商。",
+      "disabledByOrg": "您的组织已禁用音频上传。"
     },
     "meeting": {
       "title": "会议笔记",
@@ -1780,11 +2505,28 @@
       "systemAudioQuiet": {
         "title": "会议音频已静默",
         "description": "已有几分钟未检测到任何人声。如果通话仍在进行，请检查您的声音输出设备。"
+      },
+      "externalAttendeesBlocked": "本次会议有组织外人员参加。你的组织不允许转录此类会议。",
+      "externalAttendeesUnverifiable": "OpenWhispr 无法核实所有受邀者的身份。你的组织仅允许转录内部会议。",
+      "externalAttendeesStopped": "由于受邀者中有组织外人员，录音已停止。你仍可继续记笔记。",
+      "internalAttendeesQuestion": "本次会议的所有参与者都属于你的组织吗？",
+      "internalAttendeesConfirm": "是，开始",
+      "recordingDisabledByOrg": "您的组织已禁用会议录音。",
+      "stoppedSarvamKeyChanged": "Sarvam API 密钥已更改，录制已停止。",
+      "noteUnavailable": "此笔记已不可用，因此未开始录制。",
+      "stoppedAccountChanged": "由于您已退出登录或切换了账号，录音已停止。",
+      "stoppedPolicyUnresolved": "由于无法检查您的组织设置，录音已停止。",
+      "stoppedWorkspaceChanged": "由于您切换了工作区，录音已停止。",
+      "recordingCopy": {
+        "title": "录制已移到新笔记",
+        "description": "“{{title}}”在录制期间被删除。转录内容已保存到“私密”中的一条新笔记。",
+        "open": "打开笔记"
       }
     },
     "meetingPill": {
       "returnToNote": "返回到录音",
-      "waitingForMicrophone": "等待麦克风"
+      "waitingForMicrophone": "等待麦克风",
+      "micMuted": "麦克风已静音"
     },
     "context": {
       "moveToFolder": "移动到文件夹",
@@ -1793,6 +2535,7 @@
       "searchFolders": "搜索文件夹...",
       "noResults": "未找到文件夹",
       "newFolder": "新建文件夹",
+      "newSubfolder": "新建子文件夹",
       "showInFileManager": "在{{manager}}中显示",
       "openInObsidian": "在 Obsidian 中打开"
     },
@@ -1880,6 +2623,9 @@
         "actionFailed": "操作失败",
         "noEndpoint": "未设置自托管服务器 URL。请在设置中配置。",
         "outputTruncated": "AI 模型在完成之前就用完了输出空间，因此笔记保持不变。",
+        "outputSpentThinking": "AI 模型把全部输出额度都用在了思考上，没有写出笔记，因此笔记保持不变。请在“设置 → 语言模型 → 笔记格式化”中开启“禁用思考输出”，或选择思考较少的模型，然后重试。",
+        "outputSpentThinkingDisabled": "即使已开启“禁用思考输出”，AI 模型仍把全部输出额度用在了思考上，没有写出笔记，因此笔记保持不变。请在“设置 → 语言模型 → 笔记格式化”中选择其他模型。",
+        "outputSpentThinkingOtherModel": "AI 模型把全部输出额度都用在了思考上，没有写出笔记，因此笔记保持不变。请在“设置 → 语言模型 → 笔记格式化”中选择思考较少的模型。",
         "nothingToSummarize": "这条笔记还没有可以总结的内容，因此 AI 摘要保持不变。",
         "saveFailed": "无法保存。请检查是否有内容过长，然后重试。"
       },
@@ -1893,6 +2639,11 @@
       "applied": "已使用 {{name}} 更新 AI 摘要"
     },
     "templates": {
+      "defaultLabel": "默认摘要模板",
+      "defaultHint": "会议结束后的摘要按钮将使用此模板。",
+      "defaultBadge": "默认",
+      "saveBeforeDefault": "保存此模板后即可将其设为默认模板。",
+      "defaultSaveFailed": "无法更新默认模板，请重试。",
       "tab": "模板",
       "managerTitle": "模板和操作",
       "manage": "管理模板...",
@@ -1930,7 +2681,9 @@
       "addExisting": "添加已有笔记",
       "addCount": "添加 {{count}} 条笔记",
       "noResults": "没有匹配的笔记",
-      "noNotesAvailable": "没有其他可用笔记"
+      "noNotesAvailable": "没有其他可用笔记",
+      "notAdded_one": "{{count}} 条笔记无法添加",
+      "notAdded_other": "{{count}} 条笔记无法添加"
     },
     "onboarding": {
       "llm": {
@@ -1959,6 +2712,7 @@
     },
     "speaker": {
       "you": "你",
+      "noteTaker": "记录者",
       "them": "对方",
       "unknown": "未知发言者",
       "label": "发言者 {{n}}",
@@ -1986,6 +2740,7 @@
         "finalizing": "正在完成发言者识别…",
         "justYou": "只有你",
         "assumedHint": "默认 2 人——如有更多请调整",
+        "assumedHintAuto": "默认 2 人——更多发言人会自动识别",
         "speakersLabel": "发言人数",
         "labelToggle": "标记发言者",
         "toggleAria": "切换本次录音的发言者识别",
@@ -2014,9 +2769,10 @@
         "folders_one": "{{count}} 个文件夹",
         "folders_other": "{{count}} 个文件夹"
       },
+      "subfolders": "子文件夹",
       "banner": {
         "title": {
-          "private": "你的私人空间"
+          "private": "你的私密空间"
         },
         "body": {
           "private": "将会议笔记、想法和草稿集中在一处，并随时询问此空间中的任何内容。"
@@ -2036,6 +2792,16 @@
       "applied": "助手已更新“{{title}}”",
       "changed": "助手编辑后，这篇笔记又发生了更改，无法撤销。",
       "failed": "无法撤销编辑，请重试。"
+    },
+    "folderMore": {
+      "more": "还有 {{count}} 篇",
+      "search": "在 {{folder}} 中搜索 {{count}} 篇笔记",
+      "newest": "最新优先",
+      "openFolder": "打开文件夹",
+      "empty": "没有匹配的笔记",
+      "loading": "正在加载笔记…",
+      "retry": "无法加载笔记。重试",
+      "results": "{{count}} / {{total}} 篇笔记"
     }
   },
   "dictionary": {
@@ -2053,6 +2819,9 @@
     "import": "导入",
     "yourDictionary": "你的词典",
     "promptLimitNotice": "词典当前共 {{chars}} 个字符。Groq 和 Whisper 模型只会读取其中最后几百个字符，因此列表越短效果越好；其他模型会收到完整列表。",
+    "openRouterIgnoredNotice": "OpenRouter 不会将你的词典传给其语音模型，因此在听写选用 OpenRouter 期间，这些词不会影响转录结果。",
+    "localModelIgnoredNotice": "{{model}} 无法使用你的词典，因此在听写选用该模型期间，这些词不会影响转录结果。开启 AI 清理时，这些词仍会生效。",
+    "localModelHotwordsLimitNotice": "{{model}} 最多使用 {{limit}} 条词典条目作为转录提示。个人条目优先，其次是团队空间条目，最后是工作区条目。",
     "exportDictionary": "导出词典",
     "exportFailed": "导出失败",
     "editWord": "编辑 {{word}}",
@@ -2070,6 +2839,7 @@
       "triggerPlaceholder": "例如：我的日程链接",
       "replacementLabel": "替换文本",
       "replacementPlaceholder": "说出触发词时插入的文本…",
+      "variablesLabel": "插入",
       "create": "创建片段",
       "duplicate": "已存在使用此触发词的片段",
       "emptyTitle": "同样的话，只说",
@@ -2087,7 +2857,180 @@
     "emptyTitle": "向词典添加词语",
     "emptyDescription": "添加希望{{agentName}}始终识别正确的词：名字、工具、缩写。",
     "addFirstWord": "添加第一个词",
-    "agentDefault": "默认添加"
+    "importList": "导入列表",
+    "importMenu": "导入",
+    "importFromDragon": "从 Dragon 导入",
+    "dragonImport": {
+      "title": "从 Dragon 导入",
+      "found_one": "在 {{fileName}} 中找到 {{count}} 个词语。",
+      "found_other": "在 {{fileName}} 中找到 {{count}} 个词语。",
+      "alreadyPresent": "已在你的词典中，因此跳过：{{count}} 个。",
+      "nothingNew": "此文件中的所有词语都已在你的词典中。",
+      "unreadable": "无法读取因此跳过的行：{{count}} 行。",
+      "tooLong": "超过 {{max}} 个字符因此跳过的词语：{{count}} 个。",
+      "overLimit": "你的词典最多可容纳 {{max}} 个词语，因此未导入：{{count}} 个。",
+      "propertiesIgnored": "不会导入 Dragon 的格式属性。",
+      "confirm_one": "导入 {{count}} 个词语",
+      "confirm_other": "导入 {{count}} 个词语",
+      "done_one": "已从 Dragon 导入 {{count}} 个词语",
+      "done_other": "已从 Dragon 导入 {{count}} 个词语",
+      "failedTitle": "导入失败",
+      "error": {
+        "emptyFile": "在该文件中未找到词语。",
+        "unsupportedXml": "这看起来不像是 Windows 版 Dragon 的导出文件。请在 Dragon 中选择“Vocabulary → Export custom word and phrase list”，并保存为 TXT。",
+        "fileTooLarge": "该文件太大，不像是 Dragon 词语列表。",
+        "generic": "无法读取该文件。"
+      }
+    },
+    "agentDefault": "默认添加",
+    "shared": {
+      "allWords": "全部词汇",
+      "personal": "个人",
+      "group": "共享",
+      "allShared": "全部",
+      "everyoneAt": "{{workspace}} 全员",
+      "hidden": "已隐藏",
+      "add": {
+        "placeholder": "用逗号分隔添加多个词",
+        "to": "添加到 {{list}}",
+        "chooseList": "选择要添加到的列表",
+        "hiddenForYou": "在 {{list}} 中已对你隐藏",
+        "notAdded_one": "{{count}} 个词语未添加：{{words}}",
+        "notAdded_other": "{{count}} 个词语未添加：{{words}}"
+      },
+      "alreadyIn": "已在 {{list}} 中",
+      "importTo": "导入到 {{list}}",
+      "actions": {
+        "share": "共享",
+        "edit": "编辑",
+        "delete": "删除",
+        "hide": "对我隐藏",
+        "deleteForEveryone": "为所有人删除",
+        "unhide": "取消隐藏",
+        "shareWord": "共享 {{word}}",
+        "deleteWord": "删除 {{word}}",
+        "hideWord": "对我隐藏 {{word}}",
+        "deleteForEveryoneWord": "为所有人删除 {{word}}",
+        "unhideWord": "取消隐藏 {{word}}"
+      },
+      "attribution": {
+        "you": "你",
+        "former": "前成员"
+      },
+      "toolbar": {
+        "search": "搜索",
+        "searchPlaceholder": "搜索此列表",
+        "closeSearch": "关闭搜索",
+        "sort": "排序",
+        "sync": "立即同步",
+        "syncedAgo": "{{time}}前已同步",
+        "syncedJustNow": "刚刚已同步",
+        "notSynced": "尚未同步"
+      },
+      "sort": {
+        "az": "A–Z",
+        "za": "Z–A",
+        "newest": "最新优先",
+        "oldest": "最早优先"
+      },
+      "memberCount_one": "{{count}} 名成员",
+      "memberCount_other": "{{count}} 名成员",
+      "emptyList": "{{list}} 中还没有词语",
+      "allHiddenList": "{{list}} 中的所有词语都已对你隐藏",
+      "noMatches": "没有与“{{query}}”匹配的词语",
+      "deletedForEveryone": "已为所有人删除“{{word}}”",
+      "undo": "撤销",
+      "errors": {
+        "generic": "无法更新 {{list}}，请重试。",
+        "listFull": "{{list}} 已满",
+        "planRequired": "共享词典需要 Business 方案，{{list}} 未更改",
+        "ssoRequired": "请使用公司 SSO 登录后再更改 {{list}}",
+        "notMember": "你已无法访问 {{list}}",
+        "invalid": "{{list}} 只接受简短词语：不超过 64 个字符和 6 个词，且不含逗号、句末标点或 < > { } [ ] ` | 等符号",
+        "recentlyDeleted": "该词语刚从 {{list}} 中删除，请重新添加。"
+      },
+      "deleteOneTitle": "要删除“{{word}}”吗？",
+      "deleteDescription": "这会影响 {{list}} 中的所有人。",
+      "deleteManyTitle_one": "要删除 {{count}} 个词语吗？",
+      "deleteManyTitle_other": "要删除 {{count}} 个词语吗？",
+      "deletedManyForEveryone_one": "已为所有人删除 {{count}} 个词语",
+      "deletedManyForEveryone_other": "已为所有人删除 {{count}} 个词语",
+      "deletedPersonalMany_one": "已删除 {{count}} 个词语",
+      "deletedPersonalMany_other": "已删除 {{count}} 个词语",
+      "selection": {
+        "count_one": "已选择 {{count}} 项",
+        "count_other": "已选择 {{count}} 项",
+        "selectAll": "全选 {{total}} 项",
+        "shareWith": "共享给…",
+        "clear": "清除选择",
+        "selectWord": "选择 {{word}}",
+        "label": "已选词语"
+      },
+      "share": {
+        "titleOne": "将“{{word}}”共享给",
+        "titleMany_one": "将 {{count}} 个词语共享给",
+        "titleMany_other": "将 {{count}} 个词语共享给",
+        "alreadyShared": "已共享",
+        "movesOutOne": "将其移出个人",
+        "movesOutMany": "将其移出个人",
+        "partial_one": "已共享 {{moved}}/{{total}} 个词语，{{count}} 个未共享。",
+        "partial_other": "已共享 {{moved}}/{{total}} 个词语，{{count}} 个未共享。",
+        "reasons": {
+          "personalChanged": "某个词语已在其他设备上更改，请重试。",
+          "network": "请检查网络连接后重试。",
+          "aListFull": "有一个列表已满"
+        }
+      },
+      "locked": {
+        "noWorkspace": "共享词典包含在 Business 方案中。与所有人共享团队的行话、产品名称和缩写。",
+        "upgradeAdmin": "共享词典包含在 Business 方案中。升级 {{workspace}}，让每个人都使用相同的词语。",
+        "upgradeMember": "共享词典包含在 Business 方案中。请让管理员升级 {{workspace}}。",
+        "paused_one": "{{workspace}} 的 {{count}} 个共享词语已暂停。升级到 Business 即可在听写中再次使用。",
+        "paused_other": "{{workspace}} 的 {{count}} 个共享词语已暂停。升级到 Business 即可在听写中再次使用。",
+        "workspaceTitle": "工作区中的所有人",
+        "workspaceDescription": "适用于整个公司的词语",
+        "spaceTitle": "每个空间一个列表",
+        "spaceDescription": "只有一个团队需要的词语",
+        "wordCount_one": "{{count}} 个词语",
+        "wordCount_other": "{{count}} 个词语",
+        "lockLabel": "包含在 Business 方案中",
+        "ssoRequired": "{{workspace}} 要求使用公司 SSO。请退出后使用 SSO 重新登录，以使用其共享词语。",
+        "noAccess": "你已无法访问 {{workspace}} 的共享词语。如有疑问，请联系管理员。",
+        "pausedMember_one": "{{workspace}} 的 {{count}} 个共享词语已暂停。请让管理员或所有者升级到 Business，即可在听写中再次使用。",
+        "pausedMember_other": "{{workspace}} 的 {{count}} 个共享词语已暂停。请让管理员或所有者升级到 Business，即可在听写中再次使用。"
+      },
+      "empty": {
+        "body": "添加这个团队使用的术语，或从你的个人列表中共享一些。{{list}} 中的所有人（{{count}}）都会收到。",
+        "import": "导入列表",
+        "shareFromPersonal": "从个人共享"
+      },
+      "arrival": {
+        "title_one": "已添加 {{count}} 个团队词汇",
+        "title_other": "已添加 {{count}} 个团队词汇",
+        "description": "{{workspace}} 的共享词汇现已应用于你的听写和会议笔记。",
+        "descriptionNoWorkspace": "你团队的共享词汇现已应用于你的听写和会议笔记。",
+        "viewWords": "查看词汇"
+      },
+      "lockedEntry": "已锁定",
+      "notTermLike": "共享列表只接受简短词语：不超过 64 个字符和 6 个词，且不含逗号、句末标点、< > { } [ ] ` | 等符号或不可见字符",
+      "notUsed": "听写中不使用",
+      "notUsedTooltip": "超过 64 个字符或 6 个词，或包含逗号、句末标点、< > { } [ ] ` | 等符号或不可见字符的共享词语不会用于听写",
+      "badgeMore": "{{list}} +{{extra}}",
+      "skipped_one": "已略过 {{count}} 个词语：{{words}}",
+      "skipped_other": "已略过 {{count}} 个词语：{{words}}",
+      "partial": {
+        "add_one": "已将 {{applied}}/{{total}} 个词语添加到 {{list}}，{{count}} 个未添加。",
+        "add_other": "已将 {{applied}}/{{total}} 个词语添加到 {{list}}，{{count}} 个未添加。",
+        "hide_one": "已为你隐藏 {{applied}}/{{total}} 个词语，{{count}} 个未隐藏。",
+        "hide_other": "已为你隐藏 {{applied}}/{{total}} 个词语，{{count}} 个未隐藏。",
+        "unhide_one": "已取消隐藏 {{applied}}/{{total}} 个词语，{{count}} 个仍处于隐藏状态。",
+        "unhide_other": "已取消隐藏 {{applied}}/{{total}} 个词语，{{count}} 个仍处于隐藏状态。",
+        "delete_one": "已为所有人删除 {{applied}}/{{total}} 个词语，{{count}} 个未删除。",
+        "delete_other": "已为所有人删除 {{applied}}/{{total}} 个词语，{{count}} 个未删除。"
+      },
+      "hiddenWord": "已为你隐藏「{{word}}」",
+      "stillIn": "「{{word}}」仍在 {{list}} 中"
+    }
   },
   "insights": {
     "yourUsage": "你的使用情况",
@@ -2123,6 +3066,7 @@
     "settings": "设置",
     "support": "支持",
     "integrations": "集成",
+    "accountMenu": "账户：{{name}}",
     "chat": "聊天",
     "collapse": "折叠侧边栏",
     "expand": "展开侧边栏"
@@ -2145,10 +3089,29 @@
     "deleteConfirm": "此对话将被永久删除，无法撤消。",
     "searchChats": "搜索聊天",
     "inputPlaceholder": "随便问点什么...",
+    "sourceNote": {
+      "from": "来自",
+      "open": "打开笔记",
+      "deleted": "此笔记已删除",
+      "deletedShort": "已删除",
+      "askAbout": "询问关于{{title}}的问题..."
+    },
     "starters": {
       "todos": "列出我最近的待办事项",
       "meeting": "帮我准备下一场会议"
-    }
+    },
+    "fork": "分叉",
+    "forked": "分叉的对话",
+    "forkedFrom": "分叉自“{{title}}”",
+    "forkFailed": "无法分叉此对话",
+    "sendNotStarted": "此对话正忙。你的消息未发送。请在当前请求完成后重试。",
+    "openFailed": "此对话已不可用。",
+    "localModelDownloading": "助手模型仍在下载中。准备就绪后即可聊天。",
+    "localModelMissing": "在设置中为“聊天”选择一个模型，即可在此设备上聊天。",
+    "answering": "正在回答…",
+    "conversationCreateFailed": "无法开始对话。你的问题已恢复到新对话中。",
+    "messageSaveFailed": "无法保存此消息。请重试。",
+    "conversationLoadFailed": "无法加载此对话。请重试。"
   },
   "support": {
     "documentation": "文档",
@@ -2179,6 +3142,12 @@
     "active": "GPU 加速已启用",
     "ready": "GPU 加速已就绪",
     "activating": "正在激活 GPU...",
+    "activeBackend": "{{backend}} 加速已启用",
+    "readyBackend": "{{backend}} 加速已就绪",
+    "activatingBackend": "正在启用 {{backend}}...",
+    "enableBackend": "启用 {{backend}}",
+    "cudaDescription": "适用于受支持的 NVIDIA GPU 的 CUDA 加速。需要当前兼容的 NVIDIA 驱动程序。",
+    "vulkanDescription": "适用于兼容的 AMD、Intel 和 NVIDIA GPU 的 Vulkan 加速。",
     "activationFailed": "GPU 加速不可用",
     "activationFailedDescription": "OpenWhispr 已切换为 CPU 转录。",
     "reasoningActivationFailedDescription": "OpenWhispr 已切换为 CPU 处理。",
@@ -2196,6 +3165,9 @@
       "hotkeyChanged": {
         "title": "快捷键已更改",
         "description": "\"{{original}}\" 不可用，已改用 \"{{fallback}}\"。您可以在设置中更改。"
+      },
+      "keyListenerBlocked": {
+        "title": "按键监听器已被阻止"
       },
       "hotkeyUnavailable": {
         "title": "快捷键不可用",
@@ -2332,8 +3304,114 @@
       "get_noteStatus": "正在读取笔记...",
       "create_noteStatus": "正在创建笔记...",
       "update_noteStatus": "正在更新笔记...",
+      "load_skillStatus": "正在加载技能…",
+      "propose_skillStatus": "正在准备技能…",
+      "update_skillStatus": "正在准备更改…",
       "copiedToClipboard": "已复制到剪贴板",
-      "openNote": "打开笔记"
+      "openNote": "打开笔记",
+      "load_skillName": "加载技能",
+      "propose_skillName": "提议技能",
+      "update_skillName": "更新技能",
+      "ask_userName": "提问",
+      "ask_userStatus": "正在询问你...",
+      "request_connectionName": "连接",
+      "request_connectionStatus": "正在请求连接...",
+      "request_accessName": "访问",
+      "request_accessStatus": "正在请求访问...",
+      "look_at_screenName": "查看屏幕",
+      "look_at_screenStatus": "正在查看你的屏幕...",
+      "request_api_keyName": "API 密钥",
+      "request_api_keyStatus": "正在请求 API 密钥...",
+      "open_settingsName": "设置",
+      "open_settingsStatus": "正在引导你前往设置...",
+      "salesforce_search_recordsName": "搜索Salesforce",
+      "salesforce_search_recordsStatus": "正在搜索Salesforce…",
+      "salesforce_get_recordName": "Salesforce记录",
+      "salesforce_get_recordStatus": "正在读取Salesforce记录…",
+      "salesforce_describe_fieldsName": "商机字段",
+      "salesforce_describe_fieldsStatus": "正在读取商机字段…",
+      "salesforce_get_briefingName": "客户简报",
+      "salesforce_get_briefingStatus": "正在准备客户简报…",
+      "salesforce_export_conversationName": "Salesforce活动",
+      "salesforce_export_conversationStatus": "正在准备Salesforce活动…",
+      "salesforce_update_fieldsName": "Salesforce字段更新",
+      "salesforce_update_fieldsStatus": "正在准备Salesforce字段更新…",
+      "salesforce_present_briefingName": "简报结论",
+      "salesforce_present_briefingStatus": "正在选择简报依据…"
+    },
+    "turn": {
+      "reasoning": "推理过程",
+      "stopped": "已停止",
+      "stepLimit": "已达到最大步骤数，已暂停。",
+      "continue": "继续",
+      "continueMessage": "继续",
+      "failed": "此回复失败。",
+      "unbackedClaim": "实际未完成：这条回复所说的操作并没有执行。"
+    },
+    "interactions": {
+      "notNow": "暂不",
+      "cancel": "取消",
+      "questions": {
+        "recommended": "{{label}}（推荐）",
+        "submit": "提交",
+        "placeholder": "输入你的回答…",
+        "previous": "上一个问题",
+        "next": "下一个问题",
+        "position": "{{current}}/{{total}}",
+        "continue": "继续",
+        "typedAnswer": "你的回答：{{answer}}"
+      },
+      "connection": {
+        "title": "连接 {{name}}",
+        "connect": "连接 {{name}}",
+        "connecting": "请在浏览器中完成连接…",
+        "failed": "无法连接，请重试。",
+        "permissionDenied": "日历访问被拒绝。请在系统设置中允许后重试。",
+        "calendarTitle": "连接日历",
+        "yes": "是",
+        "reasons": {
+          "gmail": "我可以通过你的 Gmail 发送邮件。",
+          "slack": "我可以替你把消息发到 Slack。",
+          "linear": "我可以替你查找和创建 Linear 问题。",
+          "github": "我可以替你查找和创建 GitHub Issue。",
+          "calendar": "我可以查看你的空闲时间并建议时间。",
+          "salesforce": "我可以读取 Salesforce 记录，并将审核过的会议笔记保存到其中。"
+        }
+      },
+      "access": {
+        "screen": "允许访问你的屏幕吗？",
+        "allow": "允许",
+        "capturing": "正在截取…"
+      },
+      "apiKey": {
+        "title": "添加你的 {{provider}} API 密钥",
+        "placeholder": "在此粘贴或输入",
+        "save": "保存",
+        "label": "{{provider}} API 密钥",
+        "saved": "{{provider}} 密钥已保存"
+      },
+      "settings": {
+        "done": "我已完成",
+        "technicalDetails": "技术详情",
+        "checking": "正在检查…"
+      },
+      "status": {
+        "answered": "已回答",
+        "connected": "已连接 {{name}}",
+        "granted": "已共享屏幕",
+        "declined": "未允许",
+        "saved": "API 密钥已保存",
+        "done": "已从设置返回",
+        "cancelled": "已忽略",
+        "notAnswered": "未回答",
+        "invalid": "无法显示该问题"
+      },
+      "followUp": {
+        "connected": "我已连接 {{name}}。",
+        "granted": "我已允许访问我的屏幕。",
+        "saved": "我已保存我的 {{provider}} API 密钥。",
+        "done": "我已在设置中完成。"
+      }
     }
   },
   "assistant": {
@@ -2357,6 +3435,67 @@
       },
       "toolFallback": "工具"
     }
+  },
+  "agentWindow": {
+    "title": "助手",
+    "actions": {
+      "expand": "展开",
+      "collapse": "最小化",
+      "speak": "说话",
+      "type": "输入",
+      "stop": "停止",
+      "close": "关闭",
+      "regenerate": "重新生成",
+      "readAloud": "朗读",
+      "stopReading": "停止朗读"
+    },
+    "notices": {
+      "nothingHeard": "没有听清",
+      "transcriptionFailed": "无法转写",
+      "micUnavailable": "无法打开麦克风",
+      "regenerateFailed": "无法重新生成回答",
+      "dictationActive": "听写正在使用麦克风",
+      "answerAgain": "请重新回答这个问题"
+    },
+    "composer": {
+      "placeholder": "说出或输入你的问题…",
+      "followUpPlaceholder": "继续提问…",
+      "answerPlaceholder": "在此回答…",
+      "cardPlaceholder": "在上方卡片中回答…"
+    },
+    "empty": {
+      "title": "有什么可以帮你？",
+      "description": "在下方输入你的请求。"
+    },
+    "selectedContext": {
+      "title": "所选上下文",
+      "remove": "移除所选上下文",
+      "fromAnswer": "来自回答：“{{text}}”",
+      "fromOtherApp": "来自其他应用：“{{text}}”"
+    },
+    "selectionHint": "选择文本以追问或分叉",
+    "selectionToolbar": "所选文本",
+    "followUp": "追问",
+    "forkFromHere": "从这里分叉",
+    "chats": {
+      "title": "对话",
+      "switch": "切换对话",
+      "new": "新对话",
+      "empty": "还没有对话",
+      "untitled": "未命名对话",
+      "fork": "分叉"
+    },
+    "progress": {
+      "callingTools_one": "正在调用 {{count}} 个工具…",
+      "callingTools_other": "正在调用 {{count}} 个工具…",
+      "checkingAnswers": "正在检查结果…",
+      "reasoning": "正在推理…",
+      "reasonedFor": "推理了 {{duration}}",
+      "workedFor": "处理了 {{duration}}",
+      "steps_one": "{{count}} 个步骤",
+      "steps_other": "{{count}} 个步骤"
+    },
+    "waitingForAnswer": "等待回答"
   },
   "integrations": {
     "title": "集成",
@@ -2404,7 +3543,8 @@
       },
       "sections": {
         "calendars": "日历",
-        "cli": "命令行"
+        "cli": "命令行",
+        "skills": "技能"
       },
       "docs": "集成文档"
     },
@@ -2413,6 +3553,233 @@
       "title": "需要系统音频权限",
       "description": "要转录会议，OpenWhispr 需要系统音频权限来录制其他参与者的音频。我们绝不会录制您的屏幕。您将被引导至系统设置以启用此权限。",
       "openSettings": "打开系统设置"
+    },
+    "apiAccessDisabled": "您的组织已关闭 API 和 MCP 访问权限。"
+  },
+  "skills": {
+    "pane": {
+      "description": "把您的工作流程教给助手一次，之后在合适的时候它都会使用。",
+      "search": "搜索技能",
+      "manage": "管理技能",
+      "add": "添加",
+      "addMenu": {
+        "createWithAssistant": "用助手创建",
+        "create": "创建技能",
+        "upload": "上传技能"
+      },
+      "installed": "已安装",
+      "recommended": "推荐",
+      "seeOne": "查看 {{first}}",
+      "seeTwo": "查看 {{first}} 和 {{second}}",
+      "seeMore_one": "查看 {{first}}、{{second}} 及另外 {{count}} 个",
+      "seeMore_other": "查看 {{first}}、{{second}} 及另外 {{count}} 个",
+      "noMatches": "没有与“{{query}}”匹配的已安装技能。",
+      "stateOn": "已开启",
+      "stateOff": "已关闭",
+      "stateNeedsFix": "需要修复",
+      "off": "关闭",
+      "needsFix": "需要修复",
+      "cardLabel": "{{name}}，{{state}}。打开详情",
+      "addRecommended": "添加 {{name}}",
+      "empty": {
+        "title": "还没有技能",
+        "description": "和助手一起创建一个，或上传您已有的技能。",
+        "descriptionNoAssistant": "上传您已有的技能，或自己创建一个。"
+      }
+    },
+    "breadcrumb": {
+      "label": "面包屑导航",
+      "root": "技能"
+    },
+    "detail": {
+      "skillLabel": "技能",
+      "toggle": "开启或关闭 {{name}}",
+      "more": "{{name}} 的更多操作",
+      "files": "文件",
+      "copyFile": "复制 {{path}}",
+      "neverRun": "OpenWhispr 从不运行脚本",
+      "uninstall": "卸载",
+      "uninstallConfirm": "要卸载 {{name}} 吗？它将从这台电脑中移除。",
+      "uninstallConfirmSynced": "要卸载 {{name}} 吗？它将从这台电脑和你的其他设备中移除。",
+      "problem": "此技能修复后才能使用：{{reason}}",
+      "tryNow": "立即试用"
+    },
+    "menu": {
+      "copyMarkdown": "复制 Markdown",
+      "uninstall": "卸载"
+    },
+    "toasts": {
+      "added": "已添加 {{name}}",
+      "created": "已创建 {{name}}",
+      "uploaded_one": "已上传 {{count}} 个技能",
+      "uploaded_other": "已上传 {{count}} 个技能",
+      "uninstalled": "已卸载 {{name}}",
+      "removedFromComputer": "已从这台电脑中移除。",
+      "copiedMarkdown": "已复制 Markdown",
+      "copyFailed": "无法复制",
+      "revealFailed": "无法找到该技能的文件夹",
+      "writeFailed": "无法保存技能",
+      "writeFailedNoSpace": "您的磁盘已满。",
+      "writeFailedPermission": "OpenWhispr 无法写入其技能文件夹。",
+      "loadFailed": "无法读取您的技能"
+    },
+    "manage": {
+      "title": "管理技能",
+      "description": "开启或关闭技能，或移除不用的技能。每个技能都保存在这台电脑上。",
+      "descriptionBackedUp": "开启或关闭技能，或移除不用的技能。每个技能都保存在这台电脑上，并通过云端备份进行备份。",
+      "noMatches": "没有与“{{query}}”匹配的技能。",
+      "none": "还没有技能。"
+    },
+    "upload": {
+      "title": "上传技能",
+      "description": "添加您在其他地方创建的技能，例如在 Claude 或 Codex 中。",
+      "crumb": "上传技能",
+      "drop": "将技能文件拖到这里，或浏览",
+      "dropActive": "松开即可添加",
+      "several": "可以一次添加多个。",
+      "ruleMd": ".md 文件开头需要名称和描述",
+      "ruleZip": ".zip 和 .skill 文件中需要包含 SKILL.md",
+      "fileCount_one": "{{count}} 个文件",
+      "fileCount_other": "{{count}} 个文件",
+      "ready": "就绪",
+      "duplicate": "您已有此技能",
+      "replace": "替换",
+      "willReplace": "将替换您当前的技能",
+      "willReplaceCopy": "将代替另一个文件使用",
+      "alsoInUpload": "此次上传的另一个文件包含相同的技能",
+      "skipped": "已跳过",
+      "undo": "撤销",
+      "chooseFile": "选择一个文件以继续。",
+      "submit": "上传",
+      "submitCount_one": "上传 {{count}} 个技能",
+      "submitCount_other": "上传 {{count}} 个技能"
+    },
+    "create": {
+      "title": "创建技能",
+      "description": "自己编写。只要请求符合描述，助手就会使用它。",
+      "crumb": "创建技能",
+      "name": "名称",
+      "namePlaceholder": "每周状态报告",
+      "nameMissing": "请添加名称。",
+      "descriptionLabel": "描述",
+      "descriptionPlaceholder": "它的作用以及何时使用。例如：根据本周的笔记撰写我的每周更新。当我要每周更新时使用。",
+      "descriptionHint": "助手会读取这段内容来决定何时使用该技能。",
+      "descriptionMissing": "请添加描述，让助手知道何时使用它。",
+      "instructions": "指令",
+      "instructionsPlaceholder": "## 何时使用\n当我要每周更新时。\n\n## 步骤\n1. 阅读本周的笔记。\n2. 将它们分为成果、阻碍和下周计划。\n\n## 输出格式\n三个简短的列表。",
+      "instructionsMissing": "请添加指令。",
+      "addFile": "添加文件",
+      "filesTooLarge": "一个技能的文件总共不能超过 25 MB。",
+      "removeFile": "移除 {{path}}",
+      "submit": "创建",
+      "unsaved": "您有未保存的更改",
+      "keepEditing": "继续编辑",
+      "discard": "放弃",
+      "draftWithAssistant": "用助手起草"
+    },
+    "problems": {
+      "missingName": "开头需要名称",
+      "missingDescription": "开头需要描述",
+      "frontmatterMissing": "开头需要名称和描述",
+      "frontmatterInvalid": "无法读取开头的信息",
+      "frontmatterNotMapping": "开头的信息格式不符合预期",
+      "nameFormat": "名称只能使用小写字母、数字和单个连字符",
+      "nameTooLong": "名称超过 64 个字符",
+      "descriptionTooLong": "描述超过 {{max}} 个字符",
+      "descriptionAngleBrackets": "描述不能包含 < 或 >",
+      "noSkillFile": "其中没有 SKILL.md",
+      "multipleSkillFiles": "其中有多个 SKILL.md",
+      "skillFileTooDeep": "SKILL.md 必须位于顶层，或在一个文件夹内",
+      "unsafePath": "包含不允许的文件名或路径",
+      "symlink": "包含指向其他文件的链接，这是不允许的",
+      "tooLarge": "大于 25 MB",
+      "tooManyFiles": "文件超过 500 个",
+      "unsupportedFile": "只能添加 .md、.zip 和 .skill 文件",
+      "unreadableArchive": "无法打开此文件",
+      "nameMismatch": "SKILL.md 中的名称与其文件夹不一致",
+      "unreadable": "无法读取该技能的文件",
+      "skillFileNotUtf8": "SKILL.md 必须保存为 UTF-8 文本",
+      "placeholder": "请先替换 [TODO: …] 占位符",
+      "nameTaken": "您已有名为“{{name}}”的技能"
+    },
+    "warnings": {
+      "folderRenamed": "文件夹将重命名为与技能名称一致",
+      "reservedWord": "包含“claude”或“anthropic”的名称无法上传到 Claude",
+      "longBody": "指令超过 500 行，可能会拖慢助手",
+      "longDescription": "描述超过 300 个字符；较短的描述更容易被准确选中",
+      "unknownKeys": "开头有额外的信息，OpenWhispr 会保留但不会使用"
+    },
+    "recommended": {
+      "action-items-to-linear": {
+        "title": "行动项同步到 Linear",
+        "description": "从会议中提取行动项，并起草 Linear 议题供我批准。会议结束后我要行动项时使用。"
+      },
+      "meeting-summary-to-slack": {
+        "title": "会议摘要发到 Slack",
+        "description": "撰写简短的会议摘要，并起草发送到 Slack 频道的消息。当我要分享会议摘要时使用。"
+      },
+      "one-on-one-prep": {
+        "title": "1 对 1 准备",
+        "description": "汇总自我上次与某人一对一会议以来的变化。当我要准备 1 对 1 时使用。"
+      },
+      "meeting-decisions": {
+        "title": "会议决策",
+        "description": "在我的会议笔记中查找决策，并注明每项决策的日期和会议。当我问我们决定了什么时使用。"
+      }
+    },
+    "chat": {
+      "chipRemove": "从此对话中移除 {{name}}",
+      "placeholderWith": "随便问点什么——此对话使用 {{name}}",
+      "usingSkill": "正在使用技能 · {{name}}",
+      "usingSkillFailed": "无法使用技能 · {{name}}",
+      "creatorName": "技能创建器",
+      "creatorOpening": "您经常反复做什么事？跟我讲讲上一次的情况，或者选一条笔记作为起点。",
+      "draftPrompt": "帮我完成这个技能。\n名称：{{name}}\n描述：{{description}}",
+      "draftInstructions": "目前的说明：\n{{instructions}}",
+      "draftFiles": "我添加的文件：{{files}}",
+      "noneYet": "（暂无）"
+    },
+    "approval": {
+      "createHeader": "创建技能",
+      "newSkill": "新技能",
+      "replacesExisting": "您已经有这个技能，保存后会更新它。",
+      "replacesExistingTurnsOn": "您已经有这个技能，保存后会更新并开启它。",
+      "nameLabel": "技能名称",
+      "descriptionLabel": "何时使用",
+      "seeFull": "查看完整技能",
+      "save": "保存技能",
+      "saving": "正在保存…",
+      "saved": "已保存",
+      "openSkill": "打开技能",
+      "skippedCreate": "已跳过，未保存任何内容。",
+      "updated": "已更新",
+      "undo": "撤销",
+      "undone": "已撤销，技能已恢复原样。",
+      "undoStale": "无法撤销，此后技能已被更改。",
+      "outdated": "未保存。此卡片创建后技能已被更改。",
+      "unchangedLines_one": "⋯ {{count}} 行未更改",
+      "unchangedLines_other": "⋯ {{count}} 行未更改",
+      "undoFailed": "无法撤销，请重试。",
+      "failed": "无法保存技能。",
+      "notSaved": "未保存任何内容。",
+      "updateHeader": "更新技能",
+      "removes": "将移除：",
+      "learnedFrom": "学习自：{{title}} · {{date}}",
+      "today": "今天",
+      "seeChanges": "查看具体更改",
+      "added": "新增：",
+      "removed": "移除：",
+      "update": "更新技能",
+      "skippedUpdate": "已跳过，技能未更改。"
+    },
+    "code": {
+      "paste": "粘贴到应用",
+      "pasteNote": "粘贴时不会按 Enter 键，由您决定何时运行。",
+      "pasted": "已粘贴",
+      "pasteFailed": "无法粘贴，文本已在您的剪贴板中。"
+    },
+    "sync": {
+      "tooLarge": "太大，无法备份"
     }
   },
   "upcoming": {
@@ -2507,6 +3874,8 @@
     },
     "start": "开始记录",
     "join": "加入并转录",
+    "joinOnly": "加入会议",
+    "ignoreApp": "不是会议？不再为 {{app}} 询问",
     "folders": {
       "choose": "选择会议文件夹",
       "search": "搜索文件夹",
@@ -2535,11 +3904,13 @@
         "FOLDER_UNAVAILABLE": "此保存位置不可用。请选择其他文件夹。",
         "SPACE_UNAVAILABLE": "此保存位置不可用。请选择其他文件夹。",
         "FOLDER_NAME_REQUIRED": "请输入文件夹名称。",
-        "FOLDER_NAME_TAKEN": "此位置已存在同名文件夹。",
+        "FOLDER_NAME_TAKEN": "此空间已存在同名文件夹。",
         "CREATE_FAILED": "无法完成，请重试。",
         "LINKED_NOTE_CHANGED": "请检查保存位置，然后重新加入。",
         "NOTE_UNAVAILABLE": "此笔记不可用。请重试，不要创建替代笔记。",
-        "START_FAILED": "无法完成，请重试。"
+        "START_FAILED": "无法完成，请重试。",
+        "POLICY_MEETING_RECORDING_DISABLED": "您的组织已禁用会议录音。",
+        "POLICY_UNRESOLVABLE": "您所在组织的设置尚未加载完成。请稍后再试。"
       }
     }
   },
@@ -2559,6 +3930,8 @@
     "noResponse": "未能收到 {{provider}} 的响应。请检查你的 API 密钥和网络连接。",
     "unknown": "{{provider}} 返回了一个意外错误。",
     "keyMissing": "尚未为 {{provider}} 设置 API 密钥。请在“设置 → 语言模型”中添加。",
+    "credentialChanged": "转写完成前，{{provider}} API 密钥已更改。请重试以使用新密钥。",
+    "settingsChanged": "转写完成前，转写设置已更改。请重试。",
     "selfHosted": {
       "authFailed": "你的服务器拒绝了 API 密钥。",
       "accessDenied": "你的服务器拒绝了访问。该密钥可能不包含此模型。",
@@ -2573,7 +3946,9 @@
       "timeout": "你的服务器响应超时。",
       "unreachable": "无法连接到你的服务器。请检查它是否正在运行。",
       "noResponse": "未能收到你的服务器的响应。请检查它的 API 密钥以及它是否正在运行。",
-      "unknown": "你的服务器返回了一个意外错误。"
+      "unknown": "你的服务器返回了一个意外错误。",
+      "invalidHeaders": "你的服务器的某个自定义请求头无效。",
+      "redirected": "你的服务器重定向了请求。请输入它重定向到的地址。"
     },
     "openSettings": "打开设置",
     "copyDetails": "复制详情",
@@ -2668,9 +4043,67 @@
       "saveChanges": "保存更改",
       "saved": "语气与风格已保存",
       "cleanupOff": "文本整理已关闭，因此这些语气不会应用到你的听写中。助手和聊天仍会使用它们。",
+      "customPrompt": "你正在为文本整理使用自定义提示词，因此这些语气不会应用到你的听写中。助手和聊天仍会使用它们。",
       "turnOnCleanup": "开启文本整理",
       "enabled": "启用语气与声音",
       "enabledDescription": "文本整理、助手和聊天会为每类应用使用你的语气。关闭时使用标准语气。"
     }
+  },
+  "enterprise": {
+    "audio": {
+      "title": "企业音频设置",
+      "description": "在此设备配置凭据并测试组织的音频连接。",
+      "provider": "音频提供商",
+      "gateway": "音频网关",
+      "provisioned": "凭据已配置",
+      "credentialMissing": "需要凭据",
+      "proxyCredentialFormat": "代理凭据请输入包含 username 和 password 的 JSON；音频凭据请输入 API 密钥。",
+      "probeConsent": "我允许发送简短的音频测试请求，这可能产生提供商费用。",
+      "testBatch": "测试文件转写",
+      "testRealtime": "测试会议连接",
+      "testPassed": "连接测试通过，已向管理员报告。",
+      "testFailed": "连接测试失败。",
+      "setupFailed": "设置失败。请检查登录状态、工作区权限和网络设置。",
+      "saved": "凭据已保存在此设备。",
+      "operationUnavailable": "组织尚未配置此音频操作。",
+      "certificateUnavailable": "组织的证书包不可用。",
+      "partialUpload": "{{count}} 个音频片段失败，转写不完整。",
+      "importBootstrap": "导入组织配置",
+      "importedBootstrap": "已导入配置凭据。",
+      "bootstrapNotFound": "未找到配置文件。",
+      "checks": {
+        "authRejected": "音频服务商拒绝了此设备的凭据。请检查已配置的密钥或身份设置。",
+        "tlsFailed": "无法验证安全连接。请检查您组织的证书。",
+        "proxyFailed": "通过您组织的代理连接失败。请检查代理设置和凭据。",
+        "timeout": "音频服务商未及时响应。请检查您的网络或 VPN。",
+        "credentialMissing": "此设备上尚未配置该连接所需的凭据。",
+        "configChanged": "您的组织已更改此音频配置。请重新打开设置后重试。",
+        "protocolFailed": "音频服务商返回了 OpenWhispr 不支持的格式。请检查部署和协议。",
+        "networkFailed": "无法连接音频服务商。请检查您的网络、VPN 和 DNS。",
+        "secureStorageUnavailable": "此设备没有安全的凭据存储。在 Linux 上，请安装并解锁密钥环（如 GNOME Keyring 或 KWallet）后重试。"
+      },
+      "errors": {
+        "ssoRequired": "您的组织要求使用公司 SSO。请通过 SSO 登录后重试。",
+        "enterpriseRequired": "企业音频需要此工作区拥有有效的 Enterprise 方案。",
+        "signInRequired": "您的会话已过期。请重新登录后重试。",
+        "accessDenied": "您的账号无法为此工作区设置音频。请确认您是成员，并已进入正确的工作区。",
+        "rateLimited": "测试请求过多。请等待几分钟后重试。"
+      },
+      "bootstrapNotProtected": "引导文件必须归您所有，且仅您可读取。请让 IT 部门重新下发。",
+      "bootstrapUnreadable": "OpenWhispr 无法读取引导文件。请让 IT 部门为您的账号开放读取权限。",
+      "bootstrapMismatch": "引导文件与您的账号、此工作区或其配置的凭据不匹配。",
+      "testLinkOtherWorkspace": "此测试链接对应的是其他工作区。请切换到该工作区，然后重新打开链接。"
+    }
+  },
+  "affiliate": {
+    "remove": "移除创作者链接",
+    "haveLink": "有创作者链接吗？",
+    "label": "创作者链接（可选）",
+    "placeholder": "粘贴创作者的链接",
+    "saved": "创作者链接已保存。",
+    "checking": "正在检查链接…",
+    "unavailable": "无法检查此链接。请重试，或清空输入框以继续。",
+    "privacy": "当前跟踪设置不支持创作者链接。请清空输入框以继续。",
+    "review": "您的链接已保存，等待审核。"
   }
 }

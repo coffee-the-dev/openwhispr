@@ -7,6 +7,7 @@ const { createRequire } = require("node:module");
 const createWatchdog = require("../../src/helpers/meetingSystemAudioWatchdog");
 const createMeetingSystemAudioHandover = require("../../src/helpers/meetingSystemAudioHandover");
 const micGate = require("../../src/helpers/meetingMicGate");
+const { localBufferEntry } = require("../../src/helpers/meetingLocalChunk");
 
 // Execute the real IPC closures with only their native/network boundaries replaced.
 const ipcPath = path.join(__dirname, "../../src/helpers/ipcHandlers.js");
@@ -36,9 +37,14 @@ function harness({ native = true } = {}) {
     recordChunk(audible);
   };
   const context = {
+    meetingClockByPcm: new WeakMap(),
+    ...require("../../src/helpers/meetingCaptureClock"),
+    localBufferEntry,
     require: (specifier) => {
       const imported = createRequire(ipcPath)(specifier);
-      return specifier === "./meetingAudioTimeline" ? () => imported({ now: () => now }) : imported;
+      return specifier === "./meetingAudioTimeline"
+        ? (options) => imported({ ...options, now: () => now, wallNow: () => now })
+        : imported;
     },
     Buffer,
     path,
@@ -129,7 +135,7 @@ test("real watchdog recovery preserves the missing seconds for diarization and l
   assert.equal(run.watchdogChunks.length, 2);
   assert.equal(run.echo.length, 2);
   assert.equal(run.aec.length, 2);
-  assert.equal(bytes(run.context.meetingLocalBuffers.system), 9600);
+  assert.equal(bytes(run.context.meetingLocalBuffers.system.map(({ buffer }) => buffer)), 9600);
   run.watchdog.stop();
 });
 
@@ -196,7 +202,7 @@ test("local transcription excludes synthetic silence while diarization retains t
   run.at(10000);
   await run.restart();
   run.chunk();
-  assert.equal(bytes(run.context.meetingLocalBuffers.system), 9600);
+  assert.equal(bytes(run.context.meetingLocalBuffers.system.map(({ buffer }) => buffer)), 9600);
   assert.equal(bytes(run.pcm), 484800);
 });
 

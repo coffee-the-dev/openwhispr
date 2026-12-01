@@ -7,7 +7,6 @@ import {
   Sparkles,
   AlignLeft,
   MessageSquareText,
-  LinkIcon,
   Download,
   FolderOpen,
   Search,
@@ -17,6 +16,7 @@ import {
   ShieldCheck,
 } from "../icons";
 import { RichTextEditor } from "../ui/RichTextEditor";
+import { NoteBacklinks } from "../ui/editorBlocks/NoteBacklinks";
 import type { Editor } from "@tiptap/react";
 import { MeetingTranscriptChat, RedetectSpeakersBar, SelectionBar } from "./MeetingTranscriptChat";
 import {
@@ -33,16 +33,20 @@ import {
 import { cn } from "../lib/utils";
 import { PAGE_CONTENT_WIDTH_CLASS } from "../ui/pageWidth";
 import { SPLIT_BUTTON_GROUP_CLASS, SPLIT_BUTTON_SEGMENT_CLASS } from "../ui/splitButton";
+import type { CalendarEvent } from "../../types/calendar";
 import type { NoteItem, FolderItem, ActionItem, ActionKind } from "../../types/electron";
 import type { ActionProcessingState } from "../../hooks/useActionProcessing";
 import type { NoteActionProgress } from "../../stores/actionProcessingStore";
 import ActionProcessingOverlay from "./ActionProcessingOverlay";
 import NoteBottomBar from "./NoteBottomBar";
 import NoteRecordControl, { RecordingWave } from "./NoteRecordControl";
+import MicMuteButton from "./MicMuteButton";
 import ThemedEmptyIllustration from "../ui/ThemedEmptyIllustration";
 import transcriptsEmptyLight from "../../assets/empty-states/notes-transcripts-light.svg";
 import transcriptsEmptyDark from "../../assets/empty-states/notes-transcripts-dark.svg";
 import { Button } from "../ui/button";
+import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "../ui/BidiInterpolatedText";
+import { GENERATE_NOTES_KEY } from "../../helpers/builtinActions";
 import EmbeddedChat, { type EmbeddedChatMode } from "./EmbeddedChat";
 import { useEmbeddedChat } from "../../hooks/useEmbeddedChat";
 import ActionChips from "./ActionChips";
@@ -54,6 +58,7 @@ import {
   getActionDescription,
   getActionName,
   initializeActions,
+  resolveDefaultTemplate,
   resolveTemplate,
   useActionsOfKind,
 } from "../../stores/actionStore";
@@ -77,8 +82,8 @@ import { DEFAULT_EXPECTED_SPEAKER_COUNT } from "../../constants/speakerDetection
 import { observeFloatingChatLayout } from "./floatingChatLayout";
 import {
   NOTE_META_CHIP_CLASS,
-  defaultFolderDisplayName,
   folderMatchesQuery,
+  folderPathLabel,
   shouldOfferMeetingSummary,
 } from "./shared";
 
@@ -152,6 +157,7 @@ type LiveMeetingTranscriptChatProps = Omit<
   | "systemPartialSpeakerId"
   | "systemPartialSpeakerName"
   | "isRecording"
+  | "micMuted"
 >;
 
 // Subscribes to live transcript state at this leaf so per-update re-renders
@@ -166,6 +172,7 @@ function LiveMeetingTranscriptChat({
   const systemPartial = useMeetingRecordingStore((s) => s.systemPartial);
   const systemPartialSpeakerId = useMeetingRecordingStore((s) => s.systemPartialSpeakerId);
   const systemPartialSpeakerName = useMeetingRecordingStore((s) => s.systemPartialSpeakerName);
+  const micMuted = useMeetingRecordingStore((s) => s.micMuted);
 
   const knownSpeakers = useMemo(
     () => buildKnownSpeakers(speakerProfiles ?? [], segments, speakerMappings ?? {}),
@@ -181,6 +188,7 @@ function LiveMeetingTranscriptChat({
       systemPartial={systemPartial}
       systemPartialSpeakerId={systemPartialSpeakerId}
       systemPartialSpeakerName={systemPartialSpeakerName}
+      micMuted={micMuted}
       speakerMappings={speakerMappings}
       speakerProfiles={knownSpeakers}
     />
@@ -210,10 +218,12 @@ interface NoteEditorProps {
   sessionDiarizationEnabled?: boolean;
   sessionExpectedCount?: number;
   userTouchedStepper?: boolean;
+  liveSpeakerDetectionActive?: boolean;
   onSetSessionDiarizationEnabled?: (enabled: boolean) => void;
   onSetSessionExpectedCount?: (count: number) => void;
   folderName?: string | null;
-  calendarEventName?: string | null;
+  /** The linked event's stored row; undefined while it is being looked up. */
+  linkedEvent?: CalendarEvent | null;
   folders?: FolderItem[];
   onMoveToFolder?: (noteId: number, folderId: number) => void;
   onCreateFolderAndMove?: (noteId: number, folderName: string) => void;
@@ -241,10 +251,11 @@ export default function NoteEditor({
   sessionDiarizationEnabled,
   sessionExpectedCount,
   userTouchedStepper,
+  liveSpeakerDetectionActive,
   onSetSessionDiarizationEnabled,
   onSetSessionExpectedCount,
   folderName,
-  calendarEventName,
+  linkedEvent,
   folders,
   onMoveToFolder,
   onCreateFolderAndMove,
@@ -252,7 +263,15 @@ export default function NoteEditor({
   const { t } = useTranslation();
   const locale = useUiLocale();
   const userName = useSettingsStore((s) => s.userName);
-  const defaultViewMode: MeetingViewMode = enhancement ? "enhanced" : "raw";
+  // An upload's transcription lives in its transcript, so until the user writes
+  // notes it opens there rather than on an empty "Your notes".
+  const opensOnTranscript =
+    note.note_type === "upload" && !!note.transcript && !note.content.trim();
+  const defaultViewMode: MeetingViewMode = enhancement
+    ? "enhanced"
+    : opensOnTranscript
+      ? "transcript"
+      : "raw";
   const [selectedViewMode, setSelectedViewMode] = useState<MeetingViewMode>(defaultViewMode);
   // Stored as chosen, clamped on read: AI Summary is the only tab that can stop
   // rendering, and a tab that no longer renders can never be the current one.
@@ -310,7 +329,11 @@ export default function NoteEditor({
   const filteredFolders = useMemo(
     () =>
       folderSearch && folders
-        ? folders.filter((f) => folderMatchesQuery(f, t, folderSearch))
+        ? folders.filter(
+            (f) =>
+              folderMatchesQuery(f, t, folderSearch) ||
+              folderPathLabel(f, folders, t).toLowerCase().includes(folderSearch.toLowerCase())
+          )
         : (folders ?? []),
     [folders, folderSearch, t]
   );
@@ -323,7 +346,15 @@ export default function NoteEditor({
   const templates = useActionsOfKind("template");
   const noteActions = useActionsOfKind("action");
   // Regenerating keeps the note's template; a first summary uses the default.
+  const defaultSummaryTemplateId = useSettingsStore((state) => state.defaultSummaryTemplateId);
+  const defaultTemplate = resolveDefaultTemplate(templates, defaultSummaryTemplateId);
   const noteTemplate = resolveTemplate(templates, note.enhancement_template_id);
+  const isDefaultAiSummary = defaultTemplate?.translation_key === GENERATE_NOTES_KEY;
+  const summaryCalloutLabel = isDefaultAiSummary
+    ? t("notes.editor.generateSummary")
+    : t("notes.editor.generateWithTemplate", {
+        template: defaultTemplate ? getActionName(defaultTemplate, t) : "",
+      });
   const isActionRunning = actionProcessingState === "processing";
   const hasNoteMaterial = !!note.content.trim() || hasMeetingTranscript;
   const canRunTemplate = !!onRunNoteAction && !!noteTemplate && !isRecording && hasNoteMaterial;
@@ -339,7 +370,8 @@ export default function NoteEditor({
 
   const hasChatSegments = displaySegments.length > 0;
   const showSummaryCallout =
-    canRunTemplate &&
+    !!onRunNoteAction &&
+    !!defaultTemplate &&
     shouldOfferMeetingSummary({
       isRecording,
       hasTranscriptSegments: hasNoteMaterial,
@@ -466,14 +498,21 @@ export default function NoteEditor({
     }
   }, [note.id, note.title, defaultViewMode, scheduleUiUpdate]);
 
+  const refreshSpeakerMappings = useCallback(
+    (fallback: Record<string, string> = {}) => {
+      window.electronAPI?.getSpeakerMappings?.(note.id).then((mappings) => {
+        const map: Record<string, string> = { ...fallback };
+        for (const m of mappings || []) map[m.speaker_id] = m.display_name;
+        setSpeakerMappings(map);
+      });
+    },
+    [note.id]
+  );
+
   useEffect(() => {
-    window.electronAPI?.getSpeakerMappings?.(note.id).then((mappings) => {
-      const map: Record<string, string> = {};
-      for (const m of mappings || []) map[m.speaker_id] = m.display_name;
-      setSpeakerMappings(map);
-    });
+    refreshSpeakerMappings();
     refreshSpeakerProfiles();
-  }, [note.id, refreshSpeakerProfiles]);
+  }, [refreshSpeakerMappings, refreshSpeakerProfiles]);
 
   useEffect(() => {
     if (titleRef.current && titleRef.current.textContent !== note.title) {
@@ -494,11 +533,14 @@ export default function NoteEditor({
     if (enriched.length === 0) return;
     setDiarizedSegments(enriched);
 
+    // Diarization moves a live speaker's name to the voice it matched, whose id
+    // can differ from the one the name was given to.
     const autoMappings = speakerNamesOf(enriched);
     if (Object.keys(autoMappings).length > 0) {
       setSpeakerMappings((prev) => ({ ...autoMappings, ...prev }));
     }
-  }, [completedDiarization, note.id]);
+    refreshSpeakerMappings(autoMappings);
+  }, [completedDiarization, note.id, refreshSpeakerMappings]);
 
   // Kept meeting audio lets a finished meeting's speakers be detected again.
   const [meetingAudio, setMeetingAudio] = useState<{
@@ -887,13 +929,12 @@ export default function NoteEditor({
               participants={parsedParticipants}
               dateLabel={shortDate || undefined}
               dateTitle={noteDate}
+              noteCreatedAt={note.created_at}
+              linkedEventId={note.calendar_event_id || null}
+              linkedEvent={linkedEvent}
+              canEdit
+              ownedByUser
             />
-            {calendarEventName && (
-              <span className={cn(NOTE_META_CHIP_CLASS, "cursor-default")}>
-                <LinkIcon size={14} className="shrink-0 text-foreground/60" />
-                <span className="max-w-40 truncate">{calendarEventName}</span>
-              </span>
-            )}
             {folders && onMoveToFolder && (
               <DropdownMenu
                 onOpenChange={(open) => {
@@ -948,7 +989,7 @@ export default function NoteEditor({
                         >
                           <FolderOpen size={11} className="text-foreground/45 shrink-0" />
                           <span dir="auto" className="truncate flex-1">
-                            {defaultFolderDisplayName(folder, t)}
+                            {folderPathLabel(folder, folders, t)}
                           </span>
                           {isCurrent && <Check size={9} className="text-primary shrink-0" />}
                         </DropdownMenuItem>
@@ -1105,6 +1146,7 @@ export default function NoteEditor({
                 onStart={onStartRecording}
                 onStop={onStopRecording}
               />
+              {isRecording && <MicMuteButton />}
               {exportOptions.length > 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -1138,6 +1180,12 @@ export default function NoteEditor({
           </div>
         </div>
 
+        {/* notes that link here with [[title]]. */}
+        <NoteBacklinks
+          noteId={note.id}
+          title={note.title || ""}
+          className={cn(PAGE_CONTENT_WIDTH_CLASS, "shrink-0 px-5")}
+        />
         <div className="flex-1 relative min-h-0">
           <div ref={contentScrollRef} className="h-full overflow-y-auto">
             {viewMode === "transcript" && (hasChatSegments || isRecording) ? (
@@ -1151,6 +1199,7 @@ export default function NoteEditor({
                   sessionDiarizationEnabled={sessionDiarizationEnabled}
                   sessionExpectedCount={sessionExpectedCount}
                   userTouchedStepper={userTouchedStepper}
+                  liveSpeakerDetectionActive={liveSpeakerDetectionActive}
                   onSetSessionDiarizationEnabled={onSetSessionDiarizationEnabled}
                   onSetSessionExpectedCount={onSetSessionExpectedCount}
                   onMapSpeaker={handleMapSpeaker}
@@ -1169,6 +1218,7 @@ export default function NoteEditor({
                   sessionDiarizationEnabled={sessionDiarizationEnabled}
                   sessionExpectedCount={sessionExpectedCount}
                   userTouchedStepper={userTouchedStepper}
+                  liveSpeakerDetectionActive={liveSpeakerDetectionActive}
                   onSetSessionDiarizationEnabled={onSetSessionDiarizationEnabled}
                   onSetSessionExpectedCount={onSetSessionExpectedCount}
                   onMapSpeaker={handleMapSpeaker}
@@ -1301,14 +1351,27 @@ export default function NoteEditor({
             slashCommands={actionCommands}
             callout={
               showSummaryCallout &&
-              noteTemplate &&
+              defaultTemplate &&
               selectedSegmentIds.size === 0 && (
                 <Button
-                  className="h-9 gap-2 px-4 text-sm"
-                  onClick={() => onRunNoteAction?.(noteTemplate)}
+                  className="h-9 max-w-full min-w-0 gap-2 px-4 text-sm"
+                  aria-label={summaryCalloutLabel}
+                  onClick={() => onRunNoteAction?.(defaultTemplate)}
                 >
-                  <AlignLeft size={16} />
-                  {t("notes.editor.generateSummary")}
+                  <AlignLeft size={16} className="shrink-0" />
+                  <span className="truncate">
+                    {isDefaultAiSummary ? (
+                      summaryCalloutLabel
+                    ) : (
+                      <BidiInterpolatedText
+                        text={t("notes.editor.generateWithTemplate", {
+                          template: BIDI_VALUE_TOKEN,
+                        })}
+                        value={getActionName(defaultTemplate, t)}
+                        dir="auto"
+                      />
+                    )}
+                  </span>
                 </Button>
               )
             }

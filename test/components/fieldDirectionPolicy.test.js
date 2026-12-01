@@ -59,7 +59,10 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/DictionaryView.tsx": ["auto", "auto", "auto"],
   "src/components/SettingsPage.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr", "auto", "auto"],
   "src/components/SnippetsView.tsx": ["auto", "auto", "auto", "auto"],
+  // A typed answer in any script; an API key, always LTR.
+  // A Salesforce sign-in host is always written left to right.
   "src/components/notes/ActionManagerDialog.tsx": ["auto", "auto", "auto"],
+  "src/components/notes/FolderNotesPopover.tsx": ["auto"],
   "src/components/notes/UploadAudioView.tsx": ["auto"],
   "src/components/settings/DictationAgentSettings.tsx": ["auto"],
   "src/components/settings/WebSearchSettings.tsx": ["ltr"],
@@ -78,6 +81,7 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/notes/AddNotesToFolderDialog.tsx": ["auto"],
   "src/components/notes/MeetingTranscriptChat.tsx": ["ltr", "auto"],
   "src/components/notes/NoteEditor.tsx": ["auto", "auto"],
+  "src/components/notes/NoteEventPicker.tsx": ["auto"],
   "src/components/notes/NoteParticipants.tsx": ["auto"],
   "src/components/notes/NotesOnboarding.tsx": ["auto", "auto", "auto"],
   "src/components/notes/SpacesTree.tsx": ["auto", "auto", "auto", "auto"],
@@ -87,6 +91,9 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/onboarding/UseCaseStep.tsx": ["auto"],
   "src/components/settings/ChatAgentSettings.tsx": ["auto"],
   "src/components/ui/LanguageSelector.tsx": ["auto"],
+  // A skill's instructions: Markdown prose in any script.
+  // Find and replace terms are user text in any script.
+  "src/components/ui/editorBlocks/FindReplacePanel.tsx": ["auto", "auto"],
 };
 
 test("shared field primitives inherit unless a consumer declares its content direction", async (t) => {

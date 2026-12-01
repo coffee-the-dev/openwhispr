@@ -1,4 +1,9 @@
+import {
+  parseSelfHostedSttHeaders,
+  serializeSelfHostedSttHeaders,
+} from "../helpers/selfHostedSttHeaders.js";
 import { create } from "zustand";
+import { GENERATE_NOTES_KEY } from "../helpers/builtinActions";
 import i18n, { normalizeUiLanguage } from "../i18n";
 import { ensureAgentNameInDictionary } from "../utils/agentName";
 import { chooseDictionaryStartupAction } from "../helpers/dictionaryStartup";
@@ -9,6 +14,7 @@ import type {
   LocalTranscriptionProvider,
   InferenceMode,
   LocalServerPrefs,
+  MeetingDetectionApp,
   SelfHostedType,
   TranscriptionMode,
 } from "../types/electron";
@@ -24,7 +30,8 @@ import {
   type InferenceScopeStoreKeys,
 } from "../config/inferenceScopes";
 import { normalizeChineseScriptPreference } from "../utils/chineseScript";
-import modelRegistryData from "../models/modelRegistryData.json";
+import { getRetiredModel, registryData as modelRegistryData } from "../models/registryData.js";
+import { offeredReplacement, retiredLocalSpeechReplacement } from "../models/modelLifecycle.js";
 import type {
   TranscriptionSettings,
   CleanupSettings,
@@ -47,6 +54,10 @@ export type TranscriptionContext = "dictation" | "meeting" | "upload";
 
 const localLlmProviderIds = new Set(
   modelRegistryData.localProviders.map((provider) => provider.id)
+);
+
+const localLlmModelIds = new Set<string>(
+  modelRegistryData.localProviders.flatMap((provider) => provider.models.map((model) => model.id))
 );
 
 // The default OpenAI base older builds stored for a "Custom" provider nobody
@@ -128,6 +139,21 @@ function readStringArray(key: string, fallback: string[]): string[] {
     return Array.isArray(parsed) ? parsed : fallback;
   } catch {
     return fallback;
+  }
+}
+
+// Keeps only well-formed entries, so a hand-edited or corrupt value can't break
+// the Settings rows or the card's ignore action.
+function parseIgnoredApps(stored: string | null): MeetingDetectionApp[] {
+  try {
+    const parsed: unknown = JSON.parse(stored ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (app): app is MeetingDetectionApp =>
+        typeof app?.id === "string" && typeof app?.name === "string"
+    );
+  } catch {
+    return [];
   }
 }
 
@@ -953,6 +979,10 @@ export interface ReasoningSelection {
   customApiKey?: string;
 }
 
+export type SelfHostedSttHeader = { name: string; value: string };
+// Dictation and uploads post to different self-hosted servers (#2049).
+export type SelfHostedSttSurface = "dictation" | "upload";
+
 export interface SettingsState
   extends
     TranscriptionSettings,
@@ -971,6 +1001,7 @@ export interface SettingsState
   notificationsEnabled: boolean;
   notifyMeetingDetection: boolean;
   notifyCalendarReminders: boolean;
+  meetingDetectionIgnoredApps: MeetingDetectionApp[];
   appleCalendarConnected: boolean;
   meetingProcessDetection: boolean;
   speakerDiarizationEnabled: boolean;
@@ -1001,6 +1032,7 @@ export interface SettingsState
   remoteTranscriptionType: SelfHostedType;
   remoteTranscriptionUrl: string;
   remoteTranscriptionModel: string;
+  selfHostedSttHeaders: Record<SelfHostedSttSurface, SelfHostedSttHeader[]>;
   cleanupMode: InferenceMode;
   cleanupRemoteUrl: string;
   keepLocalModelLoaded: boolean;
@@ -1050,6 +1082,7 @@ export interface SettingsState
 
   // Voice-agent screen context: opt-in screenshot capture.
   voiceAgentScreenContext: boolean;
+  defaultSummaryTemplateId: string;
   toneStyleEnabled: boolean;
   toneStyles: ToneStyles;
 
@@ -1084,6 +1117,7 @@ export interface SettingsState
   setDictationAgentCustomApiKey: (key: string) => void;
 
   setVoiceAgentScreenContext: (value: boolean) => void;
+  setDefaultSummaryTemplateId: (clientId: string) => void;
   setToneStyleEnabled: (value: boolean) => void;
   setToneStyles: (styles: ToneStyles) => void;
   setWebSearchEnabled: (value: boolean) => void;
@@ -1093,6 +1127,7 @@ export interface SettingsState
   setRemoteTranscriptionType: (type: SelfHostedType) => void;
   setRemoteTranscriptionUrl: (url: string) => void;
   setRemoteTranscriptionModel: (model: string) => void;
+  setSelfHostedSttHeaders: (surface: SelfHostedSttSurface, headers: SelfHostedSttHeader[]) => void;
   setCleanupMode: (mode: InferenceMode) => void;
   setCleanupRemoteUrl: (url: string) => void;
   setKeepLocalModelLoaded: (value: boolean) => void;
@@ -1191,6 +1226,7 @@ export interface SettingsState
   setNotificationsEnabled: (value: boolean) => void;
   setNotifyMeetingDetection: (value: boolean) => void;
   setNotifyCalendarReminders: (value: boolean) => void;
+  setMeetingDetectionIgnoredApps: (apps: MeetingDetectionApp[]) => void;
   setAppleCalendarConnected: (value: boolean) => void;
   setMeetingProcessDetection: (value: boolean) => void;
   setSpeakerDiarizationEnabled: (value: boolean) => void;
@@ -1332,6 +1368,7 @@ function debouncedPersistToEnv() {
 
 const SECRET_IPC_SAVERS = {
   customTranscription: "saveCustomTranscriptionKey",
+  selfHostedSttHeaders: "saveSelfHostedSttHeaders",
   cleanupCustom: "saveCleanupCustomKey",
   noteFormattingCustom: "saveNoteFormattingCustomKey",
   translationCustom: "saveTranslationCustomKey",
@@ -1376,6 +1413,7 @@ const STALE_SECRET_LOCALSTORAGE_KEYS = [
   "deepgramApiKey",
   "assemblyaiApiKey",
   "customTranscriptionApiKey",
+  "selfHostedSttHeaders",
   "customReasoningApiKey",
   "cleanupCustomApiKey",
   "noteFormattingCustomApiKey",
@@ -1493,6 +1531,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   notificationsEnabled: readBoolean("notificationsEnabled", true),
   notifyMeetingDetection: readBoolean("notifyMeetingDetection", true),
   notifyCalendarReminders: readBoolean("notifyCalendarReminders", true),
+  meetingDetectionIgnoredApps: parseIgnoredApps(readString("meetingDetectionIgnoredApps", "[]")),
   appleCalendarConnected: readBoolean("appleCalendarConnected", false),
   meetingProcessDetection: readBoolean("meetingProcessDetection", true),
   speakerDiarizationEnabled: readBoolean("speakerDiarizationEnabled", true),
@@ -1545,6 +1584,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   })(),
   remoteTranscriptionUrl: readString("remoteTranscriptionUrl", ""),
   remoteTranscriptionModel: readString("remoteTranscriptionModel", ""),
+  selfHostedSttHeaders: { dictation: [], upload: [] },
   cleanupMode: readInferenceMode("cleanupMode"),
   cleanupRemoteUrl: readString("cleanupRemoteUrl", ""),
   keepLocalModelLoaded: readBoolean("keepLocalModelLoaded", false),
@@ -1603,6 +1643,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   ) => void,
   setRemoteTranscriptionUrl: createStringSetter("remoteTranscriptionUrl"),
   setRemoteTranscriptionModel: createStringSetter("remoteTranscriptionModel"),
+  setSelfHostedSttHeaders: (surface, headers) => {
+    const next = { ...get().selfHostedSttHeaders, [surface]: headers };
+    set({ selfHostedSttHeaders: next });
+    debouncedSaveSecret("selfHostedSttHeaders", serializeSelfHostedSttHeaders(next));
+  },
   setCleanupMode: createStringSetter("cleanupMode") as (mode: InferenceMode) => void,
   setCleanupRemoteUrl: createStringSetter("cleanupRemoteUrl"),
   setKeepLocalModelLoaded: createBooleanSetter("keepLocalModelLoaded"),
@@ -1677,6 +1722,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentCustomApiKey: readString("dictationAgentCustomApiKey", ""),
 
   voiceAgentScreenContext: readBoolean("voiceAgentScreenContext", false),
+  defaultSummaryTemplateId: readString("defaultSummaryTemplateId", GENERATE_NOTES_KEY),
   toneStyleEnabled: readBoolean("toneStyleEnabled", false),
   toneStyles: normalizeToneStyles(readString("toneStyles", "")),
   webSearchEnabled: readBoolean("webSearchEnabled", false),
@@ -1716,6 +1762,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   ),
 
   setVoiceAgentScreenContext: createBooleanSetter("voiceAgentScreenContext"),
+  setDefaultSummaryTemplateId: createStringSetter("defaultSummaryTemplateId"),
   setToneStyleEnabled: createBooleanSetter("toneStyleEnabled"),
   setToneStyles: (styles) => {
     if (isBrowser) localStorage.setItem("toneStyles", JSON.stringify(styles));
@@ -1970,6 +2017,13 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setNotificationsEnabled: createBooleanSetter("notificationsEnabled"),
   setNotifyMeetingDetection: createBooleanSetter("notifyMeetingDetection"),
   setNotifyCalendarReminders: createBooleanSetter("notifyCalendarReminders"),
+  setMeetingDetectionIgnoredApps: (apps: MeetingDetectionApp[]) => {
+    if (isBrowser) localStorage.setItem("meetingDetectionIgnoredApps", JSON.stringify(apps));
+    set({ meetingDetectionIgnoredApps: apps });
+    if (isBrowser) {
+      void window.electronAPI?.syncNotificationPreferences?.({ meetingDetectionIgnoredApps: apps });
+    }
+  },
   setAppleCalendarConnected: createBooleanSetter("appleCalendarConnected"),
   setMeetingProcessDetection: createBooleanSetter("meetingProcessDetection"),
   setSpeakerDiarizationEnabled: (value: boolean) => {
@@ -2266,9 +2320,16 @@ export const selectResolvedLLMConfig = (
   scope: InferenceScope
 ): ResolvedLLMConfig => {
   const def: InferenceScopeDefinition = INFERENCE_SCOPES[scope];
-  const fallback = def.fallbackScope
+  const mode = state[def.storeKeys.mode] as InferenceMode;
+  const parent = def.fallbackScope
     ? selectResolvedLLMConfig(state, def.fallbackScope as InferenceScope)
     : undefined;
+  // A local scope runs only local models. A parent moved to another mode can still
+  // hold one (a mode switch keeps the model), and a scope inheriting it keeps working.
+  const fallback =
+    mode === "local" && parent?.mode !== "local" && !localLlmModelIds.has(parent?.model ?? "")
+      ? undefined
+      : parent;
 
   const read = (field: keyof InferenceScopeStoreKeys): string | undefined => {
     const key = def.storeKeys[field];
@@ -2284,7 +2345,7 @@ export const selectResolvedLLMConfig = (
 
   return {
     scope,
-    mode: state[def.storeKeys.mode] as InferenceMode,
+    mode,
     provider: read("provider") || fallback?.provider || "",
     model: read("model") || fallback?.model || "",
     remoteUrl: read("remoteUrl") || fallback?.remoteUrl,
@@ -2390,13 +2451,145 @@ export function clearMissingLocalModelSelections(isInstalled: (modelId: string) 
   }
 }
 
+function retiredLocalLlm(modelId: string) {
+  for (const provider of modelRegistryData.localProviders) {
+    if (getRetiredModel("localProviders", provider.id, modelId)) return provider.id;
+  }
+  return undefined;
+}
+
+/**
+ * Moves every local scope off a GGUF model the catalog retired: to its replacement when
+ * that is on disk, otherwise to no selection, so the picker asks again.
+ */
+export async function reconcileRetiredLocalLlmSelections(installed?: Set<string>): Promise<void> {
+  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
+  const stale = Object.values(INFERENCE_SCOPES).flatMap(({ storeKeys }) => {
+    const modelId = state[storeKeys.model] as string;
+    const providerId = state[storeKeys.mode] === "local" ? retiredLocalLlm(modelId) : undefined;
+    return providerId ? [{ storeKey: storeKeys.model, modelId, providerId }] : [];
+  });
+  if (stale.length === 0) return;
+  const onDisk =
+    installed ??
+    new Set(
+      ((await window.electronAPI?.modelGetAll?.()) ?? [])
+        .filter((model) => model.isDownloaded)
+        .map((model) => model.id)
+    );
+  for (const { storeKey, modelId, providerId } of stale) {
+    // The user may have picked another model while the disk was read.
+    if ((useSettingsStore.getState() as unknown as Record<string, unknown>)[storeKey] !== modelId)
+      continue;
+    const to =
+      offeredReplacement("localProviders", providerId, modelId, (id) => onDisk.has(id)) ?? "";
+    setStringSetting(storeKey as keyof SettingsState, to);
+    logger.info("Repointed retired local model", { scope: storeKey, to }, "settings");
+  }
+}
+
 /** Reconciles every scope against the models actually on disk. */
 export async function reconcileLocalModelSelections(): Promise<void> {
   if (!isBrowser || !window.electronAPI?.modelGetAll) return;
 
   const models = await window.electronAPI.modelGetAll();
   const installed = new Set(models.filter((model) => model.isDownloaded).map((model) => model.id));
+  await reconcileRetiredLocalLlmSelections(installed);
   clearMissingLocalModelSelections((modelId) => installed.has(modelId));
+}
+
+const LOCAL_SPEECH_CONTEXTS = [
+  ["useLocalWhisper", "localTranscriptionProvider", "whisperModel", "parakeetModel", "cohereModel"],
+  [
+    "meetingUseLocalWhisper",
+    "meetingLocalTranscriptionProvider",
+    "meetingWhisperModel",
+    "meetingParakeetModel",
+    "meetingCohereModel",
+  ],
+  [
+    "uploadUseLocalWhisper",
+    "uploadLocalTranscriptionProvider",
+    "uploadWhisperModel",
+    "uploadParakeetModel",
+    "uploadCohereModel",
+  ],
+] as const;
+
+/** Every saved local speech model, so cleaning up retired files spares one still selected. */
+export function selectedLocalSpeechModelIds(): string[] {
+  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
+  const keys = [
+    ...LOCAL_SPEECH_CONTEXTS.flatMap(([, , ...models]) => models),
+    "fallbackWhisperModel",
+  ];
+  return [...new Set(keys.map((key) => state[key]).filter((id) => typeof id === "string"))];
+}
+
+// Which local speech models are on disk, retired ones included. Null when the disk can't be
+// read, so a selection on a retired file that may still be there isn't moved off it for good.
+async function downloadedSpeechModels(
+  section: "whisperModels" | "parakeetModels",
+  retiredIds: string[]
+): Promise<Set<string> | null> {
+  const api = isBrowser ? window.electronAPI : undefined;
+  try {
+    const whisper = section === "whisperModels";
+    const [list, ...retired] = await Promise.all([
+      whisper ? api?.listWhisperModels?.() : api?.listParakeetModels?.(),
+      ...retiredIds.map((id) =>
+        whisper ? api?.checkModelStatus?.(id) : api?.checkParakeetModelStatus?.(id)
+      ),
+    ]);
+    return new Set(
+      [...(list?.models ?? []), ...retired].flatMap((model) =>
+        model?.downloaded ? [model.model] : []
+      )
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Moves saved Whisper and sherpa-onnx selections off a retired model (see
+ * retiredLocalSpeechReplacement for the order); a retired file still on disk keeps running
+ * unless its named replacement is downloaded too.
+ */
+export async function reconcileRetiredLocalSpeechSelections(): Promise<void> {
+  const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
+  const candidates: Array<{ section: "whisperModels" | "parakeetModels"; storeKey: string }> = [
+    ...LOCAL_SPEECH_CONTEXTS.flatMap(([, , whisper, parakeet, cohere]) => [
+      { section: "whisperModels" as const, storeKey: whisper as string },
+      { section: "parakeetModels" as const, storeKey: parakeet as string },
+      { section: "parakeetModels" as const, storeKey: cohere as string },
+    ]),
+    { section: "whisperModels", storeKey: "fallbackWhisperModel" },
+  ];
+  const stale = candidates.flatMap((context) => {
+    const from = state[context.storeKey] as string;
+    return from && getRetiredModel(context.section, "", from) ? [{ ...context, from }] : [];
+  });
+  if (stale.length === 0) return;
+
+  const retiredIds = (section: "whisperModels" | "parakeetModels"): string[] => [
+    ...new Set(stale.filter((entry) => entry.section === section).map((entry) => entry.from)),
+  ];
+  const [whisperOnDisk, parakeetOnDisk] = await Promise.all([
+    downloadedSpeechModels("whisperModels", retiredIds("whisperModels")),
+    downloadedSpeechModels("parakeetModels", retiredIds("parakeetModels")),
+  ]);
+  for (const { section, storeKey, from } of stale) {
+    // The user may have picked another model while the disk was read.
+    if ((useSettingsStore.getState() as unknown as Record<string, unknown>)[storeKey] !== from)
+      continue;
+    const onDisk = section === "whisperModels" ? whisperOnDisk : parakeetOnDisk;
+    if (!onDisk) continue;
+    const to = retiredLocalSpeechReplacement(section, from, (id) => onDisk.has(id));
+    if (!to) continue;
+    setStringSetting(storeKey as keyof SettingsState, to);
+    logger.info("Repointed retired local speech model", { scope: storeKey, from, to }, "settings");
+  }
 }
 
 // --- Initialization ---
@@ -2456,7 +2649,10 @@ export async function initializeSettings(): Promise<void> {
     try {
       const key = await getter();
       if (key !== null && typeof key !== "string") return;
-      useSettingsStore.setState({ [storeKey]: key || "" });
+      useSettingsStore.setState({
+        [storeKey]:
+          storeKey === "selfHostedSttHeaders" ? parseSelfHostedSttHeaders(key) : key || "",
+      });
       notifyApiKeyChanged();
     } catch {
       logger.warn("Failed to refresh API key", { storeKey }, "settings");
@@ -2472,6 +2668,7 @@ export async function initializeSettings(): Promise<void> {
         notifyMeetingDetection: state.notifyMeetingDetection,
         notifyCalendarReminders: state.notifyCalendarReminders,
         meetingProcessDetection: state.meetingProcessDetection,
+        meetingDetectionIgnoredApps: state.meetingDetectionIgnoredApps,
       });
     } catch (err) {
       logger.warn(
@@ -2501,6 +2698,7 @@ export async function initializeSettings(): Promise<void> {
 
     try {
       const [
+        selfHostedSttHeaders,
         customTx,
         customRx,
         noteFormattingCustom,
@@ -2508,6 +2706,7 @@ export async function initializeSettings(): Promise<void> {
         dictationAgentCustom,
         chatAgentCustom,
       ] = await Promise.all([
+        window.electronAPI.getSelfHostedSttHeaders?.(),
         window.electronAPI.getCustomTranscriptionKey?.(),
         window.electronAPI.getCleanupCustomKey?.(),
         window.electronAPI.getNoteFormattingCustomKey?.(),
@@ -2517,6 +2716,7 @@ export async function initializeSettings(): Promise<void> {
       ]);
 
       useSettingsStore.setState({
+        selfHostedSttHeaders: parseSelfHostedSttHeaders(selfHostedSttHeaders),
         customTranscriptionApiKey: customTx || "",
         cleanupCustomApiKey: customRx || "",
         ...(await migrateScopeCustomKeys([
@@ -2569,22 +2769,6 @@ export async function initializeSettings(): Promise<void> {
       );
     }
 
-    // Track what is actually registered, separately from the editable
-    // dictationKey preference so partial registrations never get persisted.
-    // May return constructor default during early startup; corrected by dictation-key-active event later.
-    try {
-      const activeKey = await window.electronAPI?.getActiveDictationKey?.();
-      if (activeKey) {
-        useSettingsStore.setState({ activeDictationKey: activeKey });
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync active dictation key on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
     // Sync voice agent hotkey from main process
     try {
       const envKey = await window.electronAPI.getVoiceAgentKey?.();
@@ -2608,20 +2792,6 @@ export async function initializeSettings(): Promise<void> {
     } catch (err) {
       logger.warn(
         "Failed to sync translation hotkey on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    try {
-      let envMode = await window.electronAPI.getActivationMode?.();
-      if (envMode && envMode !== state.activationMode) {
-        if (isBrowser) localStorage.setItem("activationMode", envMode);
-        useSettingsStore.setState({ activationMode: envMode });
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync activation mode on startup",
         { error: (err as Error).message },
         "settings"
       );
@@ -2757,6 +2927,10 @@ export async function initializeSettings(): Promise<void> {
       );
     }
 
+    reconcileRetiredLocalSpeechSelections().catch((err: Error) =>
+      logger.warn("Failed to move retired speech models", { error: err.message }, "settings")
+    );
+
     try {
       await reconcileLocalModelSelections();
     } catch (err) {
@@ -2796,6 +2970,8 @@ export async function initializeSettings(): Promise<void> {
     let value: unknown;
     if (BOOLEAN_SETTINGS.has(key)) {
       value = newValue === "true";
+    } else if (key === "meetingDetectionIgnoredApps") {
+      value = parseIgnoredApps(newValue);
     } else if (ARRAY_SETTINGS.has(key)) {
       try {
         const parsed = JSON.parse(newValue);
@@ -2838,17 +3014,43 @@ export async function initializeSettings(): Promise<void> {
   });
 
   // Sync settings pushed from main process (e.g., hotkey changed in control panel)
-  window.electronAPI?.onSettingUpdated?.((data: { key: string; value: unknown }) => {
+  window.electronAPI?.onSettingUpdated?.((data) => {
     const state = useSettingsStore.getState();
     if (
       data.key in state &&
       typeof (state as unknown as Record<string, unknown>)[data.key] !== "function"
     ) {
-      localStorage.setItem(
-        data.key,
-        typeof data.value === "string" ? data.value : JSON.stringify(data.value)
-      );
+      if (data.persist !== false) {
+        localStorage.setItem(
+          data.key,
+          typeof data.value === "string" ? data.value : JSON.stringify(data.value)
+        );
+      }
       useSettingsStore.setState({ [data.key]: data.value });
     }
   });
+
+  // Read the active shortcut and mode after subscribing so a fallback during
+  // hydration reaches this window without persisting the temporary values.
+  try {
+    const activeKey = await window.electronAPI?.getActiveDictationKey?.();
+    if (activeKey) useSettingsStore.setState({ activeDictationKey: activeKey });
+  } catch (err) {
+    logger.warn(
+      "Failed to sync active dictation key on startup",
+      { error: (err as Error).message },
+      "settings"
+    );
+  }
+
+  try {
+    const mode = await window.electronAPI?.getActivationMode?.();
+    if (mode) useSettingsStore.setState({ activationMode: mode });
+  } catch (err) {
+    logger.warn(
+      "Failed to sync activation mode on startup",
+      { error: (err as Error).message },
+      "settings"
+    );
+  }
 }

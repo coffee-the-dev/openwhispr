@@ -5,6 +5,8 @@ import { resolveSpace } from "./utils";
 import { withoutAttendeesFence } from "../../utils/noteAttendees";
 
 export const MAX_CONTENT_LENGTH = 500;
+// A search never needs more than this at once.
+const MAX_SEARCH_LIMIT = 50;
 
 interface SearchToolOptions {
   /** Pins every search to this container; the LLM's space arg is dropped. */
@@ -33,7 +35,7 @@ export function createSearchNotesTool(options: SearchToolOptions): ToolDefinitio
       properties: {
         query: {
           type: "string",
-          description: "The search query to find relevant notes",
+          description: "A few topic keywords, not the full question.",
         },
         limit: {
           type: "number",
@@ -48,7 +50,10 @@ export function createSearchNotesTool(options: SearchToolOptions): ToolDefinitio
 
     async execute(args: Record<string, unknown>): Promise<ToolResult> {
       const query = args.query as string;
-      const limit = typeof args.limit === "number" ? args.limit : 5;
+      const limit =
+        typeof args.limit === "number" && Number.isFinite(args.limit)
+          ? Math.min(Math.max(Math.floor(args.limit), 1), MAX_SEARCH_LIMIT)
+          : 5;
       const spaceName = fixedScope ? undefined : (args.space as string | undefined);
 
       const spaces = (await window.electronAPI.getSpaces?.()) ?? [];
@@ -73,7 +78,11 @@ export function createSearchNotesTool(options: SearchToolOptions): ToolDefinitio
 
       for (let i = 0; i < strategies.length; i++) {
         try {
-          return await strategies[i]();
+          const result = await strategies[i]();
+          // Semantic search can come back empty where a keyword search finds the word.
+          if (Array.isArray(result.data) && result.data.length === 0 && i < strategies.length - 1)
+            continue;
+          return result;
         } catch (error) {
           if (i === strategies.length - 1) {
             return {

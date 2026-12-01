@@ -12,8 +12,9 @@ import logger from "../../utils/logger";
 import { getDefaultPromptText, resolvePrompt, type PromptKind } from "../../config/prompts";
 import { useSettingsStore, selectResolvedLLMConfig } from "../../stores/settingsStore";
 import type { InferenceMode } from "../../types/electron";
+import { getCleanupLanguageContext } from "../../utils/chineseScript";
 import { getLanguageLabel } from "../../utils/languageSupport";
-import { getDictionaryHintWords } from "../../utils/snippets";
+import { getLlmDictionaryWords } from "../../utils/snippets";
 import { resolveDictationAgentInference } from "../../helpers/dictationAgentInference";
 import { resolveDictationTranslationInference } from "../../helpers/dictationTranslationInference";
 
@@ -126,7 +127,9 @@ export default function PromptStudio({ className = "", kind = "cleanup" }: Promp
               systemPrompt: resolvePrompt("translate", {
                 agentName,
                 targetLanguageLabel: getLanguageLabel(translationTargetLanguage),
-                customDictionary: getDictionaryHintWords(effectiveSettings),
+                customDictionary: getLlmDictionaryWords(effectiveSettings, {
+                  includeTriggers: true,
+                }),
                 uiLanguage,
               }),
             }
@@ -168,7 +171,7 @@ export default function PromptStudio({ className = "", kind = "cleanup" }: Promp
             systemPrompt: resolvePrompt("dictationAgent", {
               agentName,
               language: settings.preferredLanguage,
-              customDictionary: getDictionaryHintWords(settings),
+              customDictionary: getLlmDictionaryWords(settings, { includeTriggers: true }),
               uiLanguage,
             }),
           });
@@ -207,10 +210,15 @@ export default function PromptStudio({ className = "", kind = "cleanup" }: Promp
       }
 
       const previous = customPrompt;
-      setCustomPrompt(kind, editedPrompt);
+      setCustomPrompt(kind, editedPrompt === defaultPrompt ? "" : editedPrompt);
       try {
         const result = await ReasoningService.processText(testText, cleanup.model, agentName, {
           inferenceScope: "dictationCleanup",
+          ...getCleanupLanguageContext(
+            effectiveSettings.preferredLanguage,
+            effectiveSettings.chineseScriptPreference
+          ),
+          requireCompleteOutput: true,
           disableThinking: effectiveSettings.cleanupDisableThinking,
           reasoningEffort: effectiveSettings.cleanupReasoningEffort,
         });

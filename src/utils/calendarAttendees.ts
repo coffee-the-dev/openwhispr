@@ -1,11 +1,6 @@
 import type { CalendarAttendee, CalendarEvent } from "../types/calendar";
+import { parseNoteParticipants } from "./noteAttendees";
 
 export function parseAttendees(event: CalendarEvent): CalendarAttendee[] {
-  if (!event.attendees) return [];
-  try {
-    const parsed = JSON.parse(event.attendees);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return parseNoteParticipants(event.attendees);
 }

@@ -13,6 +13,8 @@ import {
 } from "../helpers/llmRequestTimeout.js";
 import { streamText, stepCountIs } from "ai";
 import { compactTranscriptHistory } from "./ai/transcriptHistory";
+import { localServerFetch, startLocalServer } from "./ai/localServerFetch";
+import { abortOnCancel, isRequestCancelled, requestCancelledError } from "./ai/requestCancellation";
 import { getAIModel } from "./ai/providers";
 import { PROVIDER_REGISTRY, type ProviderContext } from "./ai/inferenceProviders";
 import { resolveSelfHostedOpenAIBase } from "./ai/openaiBase";
@@ -50,6 +52,8 @@ export type AgentStreamChunk =
       toolName: string;
       displayText: string;
       metadata?: ToolMetadata;
+      /** The tool failed (a thrown error or a failed result), not merely reported a status. */
+      isError?: boolean;
     }
   | { type: "done"; finishReason?: string };
 
@@ -96,7 +100,7 @@ class ReasoningService extends BaseReasoningService {
     // No systemPrompt override means the default cleanup path: a deterministic
     // transform, so zero temperature and a delimited transcript.
     const isCleanup = !config.systemPrompt;
-    const systemPrompt = config.systemPrompt || this.getSystemPrompt(agentName, config.toneStyle);
+    const systemPrompt = config.systemPrompt || this.getSystemPrompt(agentName, config);
     const userPrompt = isCleanup ? wrapCleanupTranscript(text) : text;
 
     // A screenshot reaches this call only when the scope's model is marked
@@ -147,6 +151,7 @@ class ReasoningService extends BaseReasoningService {
       this.activeRequestControllers.add(controller);
       const timeoutSeconds = getLlmRequestTimeoutSeconds({ scope: config.inferenceScope });
       const timeoutId = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+      const unlinkCancel = abortOnCancel(config.requestId, controller);
       try {
         const headers: Record<string, string> = { "Content-Type": "application/json" };
         if (apiKey) {
@@ -210,11 +215,13 @@ class ReasoningService extends BaseReasoningService {
           if (requestGeneration !== this.requestCancellationGeneration) {
             throw httpError("Request cancelled", 499);
           }
+          if (isRequestCancelled(config.requestId)) throw requestCancelledError();
           throw llmRequestTimeoutError(timeoutSeconds);
         }
         throw error;
       } finally {
         clearTimeout(timeoutId);
+        unlinkCancel();
         this.activeRequestControllers.delete(controller);
       }
     }, createApiRetryStrategy()).catch((error) => {
@@ -273,7 +280,8 @@ class ReasoningService extends BaseReasoningService {
     text: string,
     model: string = "",
     agentName: string | null = null,
-    config: ReasoningConfig = {}
+    config: ReasoningConfig = {},
+    onScriptHandled?: () => void
   ): Promise<string> {
     config = { ...config, inferenceScope: config.inferenceScope || "dictationCleanup" };
     const trimmedModel = model?.trim?.() || "";
@@ -321,7 +329,10 @@ class ReasoningService extends BaseReasoningService {
         ctx: this.providerContext,
       });
 
+      if (isRequestCancelled(dispatchConfig.requestId)) throw requestCancelledError();
       if (validateCleanup) assertValidCleanupOutput(text, result);
+      // The model applied the requested Chinese script, so the caller's own conversion can skip.
+      if (dispatchConfig.cleanupScript && result.trim()) onScriptHandled?.();
 
       logger.logReasoning("PROVIDER_SUCCESS", {
         provider: providerId,
@@ -346,8 +357,9 @@ class ReasoningService extends BaseReasoningService {
   private async resolveStreamingTarget(
     model: string,
     provider: string,
-    config: Pick<ReasoningConfig, "lanUrl" | "customApiKey">
-  ): Promise<StreamingTarget> {
+    config: Pick<ReasoningConfig, "lanUrl" | "customApiKey">,
+    signal: AbortSignal
+  ): Promise<StreamingTarget | null> {
     const route = resolveChatRoute({
       provider,
       lanUrl: config.lanUrl,
@@ -361,11 +373,15 @@ class ReasoningService extends BaseReasoningService {
         apiKey: route.apiKey,
       };
     }
-    const serverResult = await window.electronAPI.llamaServerStart(model);
-    if (!serverResult.success || !serverResult.port) {
-      throw new Error(serverResult.error || "Failed to start local model server");
+    let port: number;
+    try {
+      port = await startLocalServer(model, signal);
+    } catch (error) {
+      // Null when the turn was cancelled while main waited out another model's answer.
+      if (signal.aborted) return null;
+      throw error;
     }
-    return { kind: "local", baseURL: `http://127.0.0.1:${serverResult.port}/v1`, apiKey: "" };
+    return { kind: "local", baseURL: `http://127.0.0.1:${port}/v1`, apiKey: "" };
   }
 
   // An empty self-hosted model means the server's default: its first listed id.
@@ -399,7 +415,13 @@ class ReasoningService extends BaseReasoningService {
     config: ReasoningConfig & { systemPrompt: string },
     abortController: AbortController
   ): AsyncGenerator<string, void, unknown> {
-    const target = await this.resolveStreamingTarget(model, provider, config);
+    const target = await this.resolveStreamingTarget(
+      model,
+      provider,
+      config,
+      abortController.signal
+    );
+    if (!target) return;
     const endpoint = buildApiUrl(target.baseURL, "/chat/completions");
     model = await this.resolveTargetModel(target, model);
 
@@ -480,8 +502,19 @@ class ReasoningService extends BaseReasoningService {
     }
 
     if (!response.ok) {
-      clearTimeout(timeoutId);
-      const errorText = await response.text();
+      // Keep the deadline running while the error body arrives, or a stalled body hangs.
+      let errorText: string;
+      try {
+        errorText = await response.text();
+      } catch (error) {
+        if (!abortController.signal.aborted) throw error;
+        if (!timeoutTriggered) return;
+        throw target.kind === "self-hosted"
+          ? providerError(PROVIDER_ERROR_CODES.TIMEOUT, selfHostedErrorContext)
+          : new Error("Streaming request timed out");
+      } finally {
+        clearTimeout(timeoutId);
+      }
       logger.logReasoning("AGENT_STREAM_ERROR", {
         status: response.status,
         body: redactProviderBody(errorText),
@@ -519,15 +552,15 @@ class ReasoningService extends BaseReasoningService {
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
 
         // Reset on bytes, including keepalives, partial SSE frames and hidden
         // reasoning. A reply may stream for much longer than the idle timeout.
-        if (value.byteLength > 0) resetTimeout(timeoutSeconds);
+        if (!done && value.byteLength > 0) resetTimeout(timeoutSeconds);
 
-        buffer += decoder.decode(value, { stream: true });
+        // The last event may arrive without a trailing newline, so the final read flushes it.
+        buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
+        buffer = done ? "" : lines.pop() || "";
 
         for (const line of lines) {
           const trimmed = line.trim();
@@ -555,6 +588,7 @@ class ReasoningService extends BaseReasoningService {
             // skip malformed SSE chunks
           }
         }
+        if (done) break;
       }
 
       const trailing = filterThinkTags?.finish();
@@ -569,6 +603,7 @@ class ReasoningService extends BaseReasoningService {
       throw error;
     } finally {
       clearTimeout(timeoutId);
+      void reader.cancel().catch(() => {});
       reader.releaseLock();
     }
   }
@@ -613,9 +648,24 @@ class ReasoningService extends BaseReasoningService {
     }
 
     const filterThinkTags = config.disableThinking !== false ? createStreamingThinkFilter() : null;
-    const target = await this.resolveStreamingTarget(model, provider, config);
+    const target = await this.resolveStreamingTarget(
+      model,
+      provider,
+      config,
+      abortController.signal
+    );
+    if (!target) {
+      yield { type: "done", finishReason: "stop" };
+      return;
+    }
     model = await this.resolveTargetModel(target, model);
-    const aiModel = getAIModel(model, target.apiKey, target.baseURL);
+    const aiModel = getAIModel(
+      model,
+      target.apiKey,
+      target.baseURL,
+      // A tool step can outlast a model swap, so each request re-asks main for its server.
+      target.kind === "local" ? localServerFetch(model) : undefined
+    );
     const reasoningEffort = chosenReasoningEffort(
       target.kind === "self-hosted" ? "lan" : "local",
       model,
@@ -695,6 +745,7 @@ class ReasoningService extends BaseReasoningService {
             toolName: chunk.toolName,
             displayText,
             ...(metadata ? { metadata } : {}),
+            ...(isToolFailure ? { isError: true } : {}),
           };
         } else if (chunk.type === "tool-error") {
           // A call the SDK rejected (unknown tool, invalid input) never ran; without
@@ -705,6 +756,7 @@ class ReasoningService extends BaseReasoningService {
             callId: chunk.toolCallId,
             toolName: chunk.toolName,
             displayText: `Error: ${cause instanceof Error ? cause.message : String(cause)}`,
+            isError: true,
           };
         } else if (chunk.type === "abort") {
           canFlushFilteredText = false;

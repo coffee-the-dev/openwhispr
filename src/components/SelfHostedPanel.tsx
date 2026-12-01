@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { selfHostedSttHeaderProblem } from "../helpers/selfHostedSttHeaders.js";
 import { useConnectionAutoCheck } from "../hooks/useConnectionAutoCheck";
+import { useCredentialDraft } from "../hooks/useCredentialDraft";
 import { useFocusHold } from "../hooks/useFocusHold";
 import { useTypingPause } from "../hooks/useTypingPause";
+import type { SelfHostedSttHeader } from "../stores/settingsStore";
 import { Button } from "./ui/button";
 import ApiKeyInput from "./ui/ApiKeyInput";
 import { ConnectionCheckAnnouncer } from "./ui/ConnectionCheckAnnouncer";
@@ -18,6 +21,9 @@ interface SelfHostedPanelProps {
   onApiKeyChange?: (key: string) => void;
   urlPlaceholder?: string;
   urlHelp?: ReactNode;
+  /** This server's custom HTTP headers, editable when `onHeadersChange` is given. */
+  headers?: SelfHostedSttHeader[];
+  onHeadersChange?: (headers: SelfHostedSttHeader[]) => void;
 }
 
 const MODEL_LIST_DEBOUNCE_MS = 500;
@@ -34,6 +40,8 @@ export default function SelfHostedPanel({
   onApiKeyChange,
   urlPlaceholder = "https://whisper.example.lan/v1",
   urlHelp,
+  headers,
+  onHeadersChange,
 }: SelfHostedPanelProps) {
   const { t } = useTranslation();
   const datalistId = useId();
@@ -48,9 +56,21 @@ export default function SelfHostedPanel({
   const trimmedUrl = url.trim();
   const key = apiKey ?? "";
   const trimmedModel = (model ?? "").trim();
+  // Headers can carry secrets, so like a key they save when their fields are left or a check
+  // passes; until then the check carries what is typed.
+  const headerDraft = useCredentialDraft();
+  const typedHeaders = headerDraft.value("headers", JSON.stringify(headers ?? []));
+  const rows: SelfHostedSttHeader[] = JSON.parse(typedHeaders);
+  const problems = rows.map(selfHostedSttHeaderProblem);
+  const editHeaders = (next: SelfHostedSttHeader[]) =>
+    headerDraft.change("headers", JSON.stringify(next), (value) =>
+      onHeadersChange?.(JSON.parse(value))
+    );
+  const editRow = (index: number, field: keyof SelfHostedSttHeader, value: string) =>
+    editHeaders(rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   // The address, key and model save as they are typed.
   const delayMs = useTypingPause({
-    typed: `${url}\n${key}\n${model ?? ""}`,
+    typed: `${url}\n${key}\n${model ?? ""}\n${typedHeaders}`,
     context: JSON.stringify([visible]),
     held: editing.held,
   });
@@ -61,9 +81,12 @@ export default function SelfHostedPanel({
       baseUrl: url,
       ...(model !== undefined ? { model } : {}),
       ...(key ? { apiKey: key } : {}),
+      ...(rows.length ? { headers: rows } : {}),
     },
     ready:
       Boolean(trimmedUrl && (!onModelChange || trimmedModel)) &&
+      // A header no server takes is shown on its row instead.
+      problems.every((problem) => !problem) &&
       // A hidden panel is not ready to ask; a shown one asks again, and the main process
       // answers a check it remembers at once.
       visible,
@@ -71,11 +94,24 @@ export default function SelfHostedPanel({
     hold: urlHold.held,
     delayMs,
   });
-  // Sent without a key, a refusal means the server wants one.
+  // Sent without a key or headers, a refusal means the server wants one.
   const failureReason =
-    !key.trim() && check.failure?.errorCode === "credentialsRejected"
-      ? t("reasoning.custom.endpointUnauthorized")
+    !key.trim() && !rows.length && check.failure?.errorCode === "credentialsRejected"
+      ? t(
+          onHeadersChange
+            ? "settingsPage.selfHosted.unauthorized"
+            : "reasoning.custom.endpointUnauthorized"
+        )
       : undefined;
+  const followHeaderDraft = headerDraft.follow;
+  useEffect(() => {
+    followHeaderDraft({
+      phase: check.phase,
+      checked: { headers: typedHeaders },
+      // Someone's own server may refuse for other reasons, so its refusal holds nothing back.
+      refused: false,
+    });
+  }, [check.phase, typedHeaders, followHeaderDraft]);
 
   const loadModels = useCallback(async () => {
     const requestId = ++requestRef.current;
@@ -193,6 +229,75 @@ export default function SelfHostedPanel({
               ? t("settingsPage.selfHosted.modelsUnavailable")
               : t("settingsPage.selfHosted.modelHelp")}
           </p>
+        </div>
+      )}
+      {onHeadersChange && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-foreground">
+            {t("settingsPage.selfHosted.headers")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("settingsPage.selfHosted.headersHelp")}
+          </p>
+          {rows.map((header, index) => {
+            const problem = problems[index];
+            return (
+              <div key={index} className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <ProviderCheckField
+                    aria-label={t("settingsPage.selfHosted.headerName")}
+                    placeholder={t("settingsPage.selfHosted.headerName")}
+                    value={header.name}
+                    error={
+                      problem && problem !== "invalidValue"
+                        ? t(`settingsPage.selfHosted.headerErrors.${problem}`)
+                        : undefined
+                    }
+                    onChange={(event) => editRow(index, "name", event.target.value)}
+                    onBlur={headerDraft.save}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <ProviderCheckField
+                    type="password"
+                    aria-label={t("settingsPage.selfHosted.headerValue")}
+                    placeholder={t("settingsPage.selfHosted.headerValue")}
+                    value={header.value}
+                    error={
+                      problem === "invalidValue"
+                        ? t("settingsPage.selfHosted.headerErrors.invalidValue")
+                        : undefined
+                    }
+                    onChange={(event) => editRow(index, "value", event.target.value)}
+                    onBlur={headerDraft.save}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    editHeaders(rows.filter((_, i) => i !== index));
+                    headerDraft.save();
+                  }}
+                >
+                  {t("settingsPage.selfHosted.removeHeader")}
+                </Button>
+              </div>
+            );
+          })}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => editHeaders([...rows, { name: "", value: "" }])}
+          >
+            {t("settingsPage.selfHosted.addHeader")}
+          </Button>
         </div>
       )}
     </div>

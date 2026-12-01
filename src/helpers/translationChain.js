@@ -34,11 +34,15 @@ export async function executeTranslationChain({
 }) {
   let out = text;
   let translated = false;
+  let cleanupApplied = false;
 
   if (cleanupReachable) {
     try {
       const cleaned = await runCleanup(out);
-      if (hasTextContent(cleaned)) out = cleaned;
+      if (hasTextContent(cleaned)) {
+        out = cleaned;
+        cleanupApplied = true;
+      }
     } catch (cleanupError) {
       if (onCleanupError) onCleanupError(cleanupError);
     }
@@ -58,5 +62,11 @@ export async function executeTranslationChain({
     }
   }
 
-  return { text: out, translated };
+  return { text: out, translated, cleanupRetained: cleanupApplied && !translated };
+}
+
+// Keep the chain result only when it produced text; an empty/missing result
+// preserves the input so a dictation is never overwritten with nothing.
+export function resolveTranslatedText(previousText, chainResult) {
+  return hasTextContent(chainResult?.text) ? chainResult.text : previousText;
 }

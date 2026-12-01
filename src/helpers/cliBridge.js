@@ -104,6 +104,68 @@ function unwrapMutationResult(result, label) {
   return result[label];
 }
 
+// What a CLI edit may change: a note's own content and its folder. Its space,
+// identity and bookkeeping columns belong to the app's move rules, which a raw
+// cloud_id or client_note_id from a local caller would get around. Those are
+// dropped, so a CLI that sends back the whole row it read still saves its edit.
+// Only a space_id naming another space is refused: a move goes through
+// folder_id and must never look like it worked. Anything else is dropped, as
+// updateNote always ignored it.
+const CLI_NOTE_EDIT_FIELDS = [
+  "title",
+  "content",
+  "enhanced_content",
+  "enhancement_prompt",
+  "enhancement_template_id",
+  "enhanced_at_content_hash",
+  "transcript",
+  "calendar_event_id",
+  "participants",
+  "diarization_enabled",
+  "expected_speaker_count",
+  "folder_id",
+  "clear_fields",
+];
+
+const BOOKKEEPING_NOTE_FIELDS = new Set([
+  "space_id",
+  "cloud_id",
+  "client_note_id",
+  "sync_status",
+  "left_team",
+  "account_id",
+  "deleted_at",
+  "cloud_updated_at",
+  "cloud_revision",
+  "cloud_create_rejected",
+  "cloud_create_pending",
+  "cloud_create_attempted",
+  "owner_user_id",
+  "updated_by_user_id",
+  "content_sync_operation",
+  "enhanced_content_sync_operation",
+]);
+
+function cliNoteEdit(body, note) {
+  if ("space_id" in body && String(body.space_id ?? "") !== String(note.space_id ?? "")) {
+    const err = new Error("space_id can't be changed; move the note with folder_id");
+    err.code = "VALIDATION";
+    throw err;
+  }
+  const dropped = Object.keys(body).filter((field) => BOOKKEEPING_NOTE_FIELDS.has(field));
+  if (dropped.length > 0) {
+    debugLogger.debug(
+      "CLI bridge dropped bookkeeping note fields",
+      { noteId: note.id, fields: dropped },
+      "cli-bridge"
+    );
+  }
+  const edit = Object.fromEntries(
+    CLI_NOTE_EDIT_FIELDS.filter((field) => field in body).map((field) => [field, body[field]])
+  );
+  return withProvidedBlanksCleared(edit);
+}
+
 // The public v1 contract: a provided blank content or enhanced_content clears
 // that field. updateNote treats a bare blank as unconfirmed (never synced as a
 // clear), so the bridge states the intent; updateNote still validates it.
@@ -371,15 +433,15 @@ class CliBridge {
       if (!match) {
         const err = new Error(
           requested
-            ? `Unknown model '${requested}'. Available: ${models.map((m) => m.model).join(", ")}`
-            : "No local transcription model is selected. Choose one in OpenWhispr under Settings → Transcription, or pass 'model'."
+            ? `Unknown model '${requested}'. Known models: ${models.map((m) => m.model).join(", ")}`
+            : "No local transcription model is selected. Choose one in OpenWhispr under Settings → Speech to Text, or pass 'model'."
         );
         err.code = "VALIDATION";
         throw err;
       }
       if (!match.downloaded) {
         const err = new Error(
-          `Model '${match.model}' is not downloaded. Open OpenWhispr and download it under Settings → Transcription.`
+          `Model '${match.model}' is not downloaded. Open OpenWhispr and download it under Settings → Speech to Text.`
         );
         err.code = "VALIDATION";
         throw err;
@@ -452,7 +514,7 @@ class CliBridge {
           err.code = "NOT_FOUND";
           throw err;
         }
-        const result = db.updateNote(id, withProvidedBlanksCleared(body || {}));
+        const result = db.updateNote(id, cliNoteEdit(body || {}, existing));
         // The note exists, so a remaining error names a folder or space that doesn't.
         if (result.error) {
           const err = new Error(result.error);
@@ -477,7 +539,12 @@ class CliBridge {
         "POST",
         "/v1/folders/create",
         ({ body }) => {
-          const result = db.createFolder(body?.name);
+          const result = db.createFolder(body?.name, null, body?.parent_folder_id);
+          if (result.error) {
+            const err = new Error(result.error);
+            err.code = "VALIDATION";
+            throw err;
+          }
           const folder = unwrapMutationResult(result, "folder");
           setImmediate(() => broadcastToWindows("folder-created", folder));
           return { data: folder };
@@ -555,7 +622,10 @@ class CliBridge {
           if (result?.code === "NO_SPEECH_DETECTED" || result?.message === "No audio detected") {
             return { data: { text: "", provider, model, warning: "No speech detected" } };
           }
-          throw new Error(result?.error || result?.message || "Local transcription failed");
+          throw Object.assign(
+            new Error(result?.error || result?.message || "Local transcription failed"),
+            { code: result?.code }
+          );
         }
         return { data: { text: result.text, provider, model } };
       }),
@@ -585,6 +655,11 @@ class CliBridge {
       }),
       param("DELETE", "/v1/transcriptions/", "/audio", "id", ({ params }) => {
         const id = requireId(params, "transcription");
+        if (!db.getTranscriptionById(id)) {
+          const err = new Error(`Transcription ${id} not found`);
+          err.code = "NOT_FOUND";
+          throw err;
+        }
         const result = ipc.audioStorageManager.deleteAudio(id);
         if (!result?.success) {
           throw new Error(`Failed to delete audio for transcription ${id}`);

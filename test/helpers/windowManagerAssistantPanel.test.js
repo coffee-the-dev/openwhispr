@@ -329,8 +329,8 @@ test("the Agent companion ignores Agent voice lifecycle and mirrors plain dictat
     webContents: { send: (channel, payload) => messages.push({ channel, payload }) },
   };
 
-  manager.setDictationLifecycleState("recording", "assistant");
-  manager.setDictationLifecycleState("recording", "dictation");
+  manager.setDictationLifecycleState("recording", undefined, true);
+  manager.setDictationLifecycleState("recording", undefined, false);
 
   assert.deepEqual(messages, [
     {
@@ -354,10 +354,10 @@ test("the companion receives live audio levels only for ordinary dictation", () 
     webContents: { send: (channel, payload) => messages.push({ channel, payload }) },
   };
 
-  manager.setDictationLifecycleState("recording", "dictation");
+  manager.setDictationLifecycleState("recording", undefined, false);
   messages.length = 0;
   manager.setDictationAudioLevel(0.42);
-  manager.setDictationLifecycleState("recording", "assistant");
+  manager.setDictationLifecycleState("recording", undefined, true);
   manager.setDictationAudioLevel(0.9);
 
   assert.deepEqual(messages, [
@@ -783,6 +783,7 @@ test("native Linux push-to-talk keeps only the dictation low-level listener", as
     const manager = new WindowManager();
     let reconciledKeys = null;
     manager.mainWindow = { isDestroyed: () => false };
+    manager._nativeKeyListenersReady = true;
     manager.hotkeyManager = {
       setActivationMode: async () => true,
       isInListeningMode: () => false,
@@ -921,7 +922,7 @@ test("mic preparation reaches the companion as its own lifecycle", () => {
     webContents: { send: (channel, payload) => messages.push({ channel, payload }) },
   };
 
-  manager.setDictationLifecycleState("preparing", "dictation");
+  manager.setDictationLifecycleState("preparing", undefined, false);
 
   assert.deepEqual(messages, [
     {

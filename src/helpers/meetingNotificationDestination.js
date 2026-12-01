@@ -10,15 +10,20 @@ function isMeetingFolderRef(ref) {
 
 function listMeetingDestinations(db) {
   const spaces = db.getSpaces();
+  // Where new meetings and new folders go.
+  const privateSpaceId = db.getPrivateSpaceId();
   const spaceIds = new Set(spaces.map((space) => space.id));
+  // First: a private space gets its Meetings folder the first time it's asked
+  // for, and the list below must include it.
+  const defaultFolder = db.getMeetingsFolder();
   const folders = db
     .getFolders()
     .filter((folder) => !folder.left_team && spaceIds.has(folder.space_id));
-  const defaultFolder = db.getMeetingsFolder();
   const eligibleDefault = folders.find((folder) => folder.id === defaultFolder?.id);
   return {
     folders,
     spaces,
+    privateSpaceId: spaceIds.has(privateSpaceId) ? privateSpaceId : null,
     defaultDestination: eligibleDefault
       ? { folderId: eligibleDefault.id, spaceId: eligibleDefault.space_id }
       : null,

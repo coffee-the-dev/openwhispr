@@ -99,7 +99,7 @@ The `openwhispr-mobile/` directory is upstream's mobile app. This fork has not c
 
 ## Tech stack
 
-React 19, TypeScript, Tailwind CSS v4, Electron 41, better-sqlite3, whisper.cpp, sherpa-onnx, llama.cpp, Qdrant, Vercel AI SDK, shadcn/ui
+React 19, TypeScript, Tailwind CSS v4, Electron 43, better-sqlite3, whisper.cpp, sherpa-onnx, llama.cpp, Qdrant, Vercel AI SDK, shadcn/ui
 
 ## License
 

@@ -2,7 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
-const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
+const {
+  createRendererServer,
+  installBrowserGlobals,
+  userTextOf,
+} = require("../lib/rendererTestHarness");
 const { installInteractiveDom } = require("../lib/interactiveDom");
 
 const SUMMARY =
@@ -176,7 +180,7 @@ for (const surface of ["note chat", "assistant panel"]) {
     assert.equal(stored.content, "Bring a notebook.");
     assert.equal(stored.transcript, "Source transcript only.");
     assert.ok(savedMessages.some((m) => m[1] === "assistant" && m[2].includes("saved summary")));
-    assert.equal(request.messages.at(-1).content, REQUEST);
+    assert.equal(userTextOf(request.messages.at(-1).content), REQUEST);
     if (surface === "note chat") {
       assert.match(request.config.systemPrompt, /Note fields \(JSON\)/);
     } else assert.equal(request.config.inferenceScope, "dictationAgent");

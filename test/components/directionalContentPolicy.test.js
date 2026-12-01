@@ -18,7 +18,6 @@ test("dynamic prose and identity values keep their own direction", () => {
     ["src/components/ui/TranscriptionItem.tsx", /<p\s+dir="auto"[\s\S]*?\{item\.text\}/],
     ["src/components/ui/TranscriptionItem.tsx", /<p\s+dir="auto"[^>]*>\s*\{rawText\}/],
     ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{transcript\.text\}/],
-    ["src/components/DictionaryView.tsx", /<span\s+dir="auto"[^>]*>\s*\{word\}/],
     ["src/components/SnippetsView.tsx", /<span\s+dir="auto"[^>]*>\s*\{snippet\.trigger\}/],
     ["src/components/SnippetsView.tsx", /<span\s+dir="auto"[^>]*>\s*\{snippet\.replacement\}/],
     [
@@ -30,7 +29,10 @@ test("dynamic prose and identity values keep their own direction", () => {
       "src/components/notes/UploadAudioView.tsx",
       /<p\s+dir="auto"[^>]*>\s*\{downloadProgress\.title\}/,
     ],
-    ["src/components/notes/UploadAudioView.tsx", /<span\s+dir="auto"[^>]*>\s*\{f\.name\}/],
+    [
+      "src/components/notes/UploadAudioView.tsx",
+      /<span\s+dir="auto"[^>]*>\s*\{folderPathLabel\(f, folders, t\)\}/,
+    ],
   ];
 
   for (const [file, pattern] of expectations) {
@@ -111,7 +113,8 @@ test("user-authored names and previews detect direction at their display boundar
     ["src/components/CommandSearch.tsx", /<span\s+dir="auto"[^>]*>\s*\{spaceLabel\(scopeSpace\)\}/],
     ["src/components/CommandSearch.tsx", /<span\s+dir="auto"[^>]*>\s*\{spaceLabel\(space\)\}/],
     ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{target\.label\}/],
-    ["src/components/chat/ConversationItem.tsx", /<p\s+dir="auto"[^>]*>\s*\{conversation\.title\}/],
+    ["src/components/chat/ConversationItem.tsx", /<p\s+dir="auto"[^>]*>\s*\{title\}/],
+    ["src/components/chat/ConversationItem.tsx", /<span\s+dir="auto"[^>]*>\s*\{sourceNote\.title/],
     [
       "src/components/chat/ConversationItem.tsx",
       /<p\s+dir="auto"[^>]*>\s*\{conversation\.preview\}/,
@@ -125,7 +128,7 @@ test("user-authored names and previews detect direction at their display boundar
     ["src/components/notes/MeetingTranscriptChat.tsx", /<span\s+dir="auto"[^>]*>\s*\{text\}/],
     [
       "src/components/notes/MeetingTranscriptChat.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{segment\.suggestedName\}/,
+      /<span\s+dir="auto"[^>]*>\s*\{isYouSpeakerName\(segment\.suggestedName![^}]*\?\s*recorderLabel\s*:\s*segment\.suggestedName\}/,
     ],
     [
       "src/components/notes/MeetingTranscriptChat.tsx",
@@ -134,7 +137,7 @@ test("user-authored names and previews detect direction at their display boundar
     ["src/components/notes/NoteEditor.tsx", /<span\s+dir="auto"[^>]*>\s*\{folderName\}/],
     [
       "src/components/notes/NoteEditor.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{defaultFolderDisplayName\(folder, t\)\}/,
+      /<span\s+dir="auto"[^>]*>\s*\{folderPathLabel\(folder, folders, t\)\}/,
     ],
   ];
 

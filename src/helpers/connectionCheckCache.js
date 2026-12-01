@@ -5,7 +5,7 @@ const crypto = require("crypto");
 // ten minutes. A failure is never reused, so the next ask, Retry included, reaches the
 // server again.
 const CONNECTED_TTL_MS = 10 * 60 * 1000;
-const CHECK_FIELDS = ["scope", "apiKey", "baseUrl", "model"];
+const CHECK_FIELDS = ["scope", "apiKey", "headers", "baseUrl", "model"];
 
 // Everything that decides a check's answer. Only this digest is kept, never a credential.
 function checkKey(config) {

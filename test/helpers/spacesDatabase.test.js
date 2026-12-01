@@ -481,6 +481,10 @@ test("folders rebuild succeeds on a legacy DB with notes referencing folders", (
     notes.every((n) => n.space_id === privateId),
     "legacy notes are backfilled into the private space"
   );
+  assert.ok(
+    db.getFolders().every((folder) => folder.parent_folder_id === null),
+    "the legacy folders gain the subfolder column, top level"
+  );
   const folders = db.db.prepare("SELECT id, name, space_id FROM folders ORDER BY id").all();
   // init may seed additional defaults (e.g. "Videos"); the legacy folders
   // must survive with their ids intact.
@@ -494,4 +498,147 @@ test("folders rebuild succeeds on a legacy DB with notes referencing folders", (
     "all folders are backfilled into the private space"
   );
   db.db.close();
+});
+
+test("a subfolder nests one level under a top-level folder in the same space", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  t.after(() => db.db.close());
+  const parent = db.createFolder("Projects").folder;
+  const child = db.createFolder("Q3", null, parent.id);
+  assert.equal(child.success, true);
+  assert.equal(child.folder.parent_folder_id, parent.id);
+  assert.deepEqual(
+    db.getSubfolders(parent.id).map((folder) => folder.id),
+    [child.folder.id]
+  );
+
+  const grandchild = db.createFolder("Week 1", null, child.folder.id);
+  assert.deepEqual(grandchild, { success: false, error: "Subfolders cannot contain folders" });
+  assert.equal(db.createFolder("Orphan", null, 99999).success, false, "unknown parent");
+  assert.equal(db.createFolder("Personal", null, parent.id).code, "reserved_folder_name");
+});
+
+test("folder names stay unique across both levels, and the refusal says where", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  t.after(() => db.db.close());
+  const parent = db.createFolder("Projects").folder;
+  const child = db.createFolder("Q3", null, parent.id).folder;
+
+  const top = db.createFolder("Q3");
+  assert.equal(top.success, false);
+  assert.equal(top.takenInFolderId, parent.id, "the clash is a subfolder of Projects");
+  const other = db.createFolder("Other").folder;
+  const renamed = db.renameFolder(other.id, "Q3");
+  assert.equal(renamed.success, false);
+  assert.equal(renamed.takenInFolderId, parent.id);
+  assert.equal(db.renameFolder(child.id, "Personal").code, "reserved_folder_name");
+  assert.equal(db.renameFolder(child.id, "Q4").success, true);
+});
+
+test("setFolderParent nests, un-nests and refuses what a single level can't hold", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  t.after(() => db.db.close());
+  const parent = db.createFolder("Projects").folder;
+  const loose = db.createFolder("Loose").folder;
+  const other = db.createFolder("Other").folder;
+  const personal = db.getFolders().find((folder) => folder.name === "Personal");
+
+  assert.equal(db.setFolderParent(loose.id, parent.id).folder.parent_folder_id, parent.id);
+  assert.equal(db.setFolderParent(loose.id, null).folder.parent_folder_id, null);
+  db.setFolderParent(loose.id, parent.id);
+
+  assert.equal(
+    db.setFolderParent(parent.id, other.id).error,
+    "Folders that contain subfolders cannot be nested"
+  );
+  assert.equal(db.setFolderParent(personal.id, parent.id).error, "Cannot nest default folders");
+  assert.equal(db.setFolderParent(other.id, loose.id).error, "Subfolders cannot contain folders");
+  assert.equal(db.setFolderParent(parent.id, parent.id).success, false, "not under itself");
+  assert.equal(db.setFolderParent(99999, null).error, "Folder not found");
+});
+
+test("deleteFolder takes the subfolders, their notes and chats along", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  t.after(() => db.db.close());
+  const parent = db.createFolder("Projects").folder;
+  const child = db.createFolder("Q3", null, parent.id).folder;
+  const sibling = db.createFolder("Keep").folder;
+  const space = db.getPrivateSpaceId();
+  const inParent = db.saveNote("Top", "body", "personal", null, null, parent.id, space).note;
+  const inChild = db.saveNote("Nested", "body", "personal", null, null, child.id, space).note;
+  const kept = db.saveNote("Kept", "body", "personal", null, null, sibling.id, space).note;
+  const childChat = db.createAgentConversation("Nested chat", inChild.id);
+  const changes = [];
+  db.addNoteChangeListener((change) => changes.push(change));
+
+  const result = db.deleteFolder(parent.id);
+  assert.deepEqual(result.folderIds.sort(), [parent.id, child.id].sort());
+  assert.deepEqual(result.noteIds.sort(), [inParent.id, inChild.id].sort());
+  assert.equal(db.getNote(inChild.id), null);
+  assert.equal(db.getAgentConversation(childChat.id), null);
+  assert.ok(db.getNote(kept.id));
+  assert.equal(
+    db.getFolders().some((folder) => [parent.id, child.id].includes(folder.id)),
+    false
+  );
+  assert.deepEqual(
+    changes
+      .filter((change) => change.type === "folder-vacated")
+      .map((change) => change.name)
+      .sort(),
+    ["Projects", "Q3"]
+  );
+});
+
+test("folder scope covers subfolder notes while the folder's own list stays direct", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  t.after(() => db.db.close());
+  const parent = db.createFolder("Projects").folder;
+  const child = db.createFolder("Q3", null, parent.id).folder;
+  const space = db.getPrivateSpaceId();
+  const top = db.saveNote("Roadmap top", "roadmap", "personal", null, null, parent.id, space).note;
+  const nested = db.saveNote(
+    "Roadmap nested",
+    "roadmap",
+    "personal",
+    null,
+    null,
+    child.id,
+    space
+  ).note;
+
+  assert.deepEqual(
+    db.getNotes(null, 100, parent.id).map((note) => note.id),
+    [top.id]
+  );
+  assert.deepEqual(db.getNoteIdsInFolder(parent.id).sort(), [top.id, nested.id].sort());
+  assert.deepEqual(db.getNoteIdsInFolder(child.id), [nested.id]);
+  assert.equal(db.searchNotes("roadmap", 10, space, parent.id).length, 2);
+  assert.equal(db.searchNotes("roadmap", 10, space, child.id).length, 1);
+});
+
+test("importNotes skips a row whose source file is already stored, and never files into a subfolder", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  t.after(() => db.db.close());
+  const parent = db.createFolder("Projects").folder;
+  db.createFolder("Imported", null, parent.id);
+  const rows = [
+    { clientNoteId: "a", title: "A", content: "x", sourceFile: "granola/a.json" },
+    { clientNoteId: "b", title: "B", content: "y", sourceFile: "granola/b.json" },
+  ];
+  assert.equal(db.importNotes(rows.slice(0, 1)).imported, 1);
+  const folder = db.db.prepare("SELECT parent_folder_id FROM folders WHERE name = 'Imported'");
+  assert.equal(folder.all().length, 1, "the same-named subfolder takes no imports");
+
+  const renamed = { ...rows[0], clientNoteId: "a-moved" };
+  assert.deepEqual(db.getImportedClientNoteIds([renamed, rows[1]]), ["a-moved"]);
+  const again = db.importNotes([renamed, rows[1]]);
+  assert.equal(again.imported, 1);
+  assert.equal(again.skipped, 1);
 });

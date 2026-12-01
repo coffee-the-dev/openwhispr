@@ -1,4 +1,4 @@
-import registry from "../config/languageRegistry.json";
+import registry from "../config/languageRegistry.json" with { type: "json" };
 
 function buildLanguageSet(key: "whisper" | "assemblyai"): Set<string> {
   const set = new Set<string>();
@@ -27,6 +27,28 @@ const LANGUAGE_INSTRUCTIONS: Record<string, string> = Object.fromEntries(
 export function getBaseLanguageCode(language: string | null | undefined): string | undefined {
   if (!language || language === "auto") return undefined;
   return language.split("-")[0];
+}
+
+export function getWhisperLanguageHint(language: string | null | undefined): string | undefined {
+  if (!language) return undefined;
+  const base = language.split("-")[0];
+  // The picker also lists cloud-only languages and omits some valid Whisper codes.
+  const preference = registry.languages.find((entry) => entry.code === base);
+  return preference?.whisper === false ? undefined : language;
+}
+
+// A registry entry with `sttProviders` names the only hosted providers that take its
+// code. Any other engine leaves the hint out and detects the language.
+export function getProviderLanguageHint(
+  provider: string | null | undefined,
+  language: string | undefined
+): string | undefined {
+  if (!language) return language;
+  const base = language.split("-")[0];
+  const entry = registry.languages.find((candidate) => candidate.code === base);
+  if (!entry || !("sttProviders" in entry)) return language;
+  const id = provider?.replace(/-realtime$/, "");
+  return id && entry.sttProviders.includes(id) ? language : undefined;
 }
 
 export function getLanguageInstruction(language: string | undefined): string {

@@ -1,3 +1,5 @@
+const { selfHostedSttRequest } = require("./selfHostedSttHeaders.js");
+const { isRefusedRedirect } = require("./providerHttpErrors.js");
 // Renderers translate errorCode via onboarding.rehaul.provider.errors.*; the
 // English `error` string stays for logs and older callers.
 class ConnectionTestError extends Error {
@@ -170,8 +172,17 @@ function resolveProviderRequest(config) {
 
   const headers = { Accept: "application/json" };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-
-  return { endpoint: endpoints[0], endpoints, headers, transcriptionEndpoint };
+  const scope = String(config?.scope || "").toLowerCase();
+  return {
+    endpoint: endpoints[0],
+    endpoints,
+    // A speech server's address is the user's to correct, so its refused redirect is named.
+    // Other servers may redirect within themselves, such as adding a trailing slash.
+    ...(scope === "transcription"
+      ? { ...selfHostedSttRequest(config.headers, headers), namesRedirect: true }
+      : { headers, redirect: "follow" }),
+    transcriptionEndpoint,
+  };
 }
 
 // When several candidate endpoints fail, report the most actionable failure. An answer that
@@ -179,9 +190,10 @@ function resolveProviderRequest(config) {
 // key or a missing model. No answer outranks a candidate without a model list, which may only
 // be an address the server doesn't use.
 const FAILURE_PRIORITY = {
-  credentialsRejected: 6,
-  providerStatus: 5,
-  modelNotFound: 4,
+  credentialsRejected: 7,
+  providerStatus: 6,
+  modelNotFound: 5,
+  redirected: 4,
   endpointNotFound: 0,
 };
 const UNVERIFIED_PRIORITY = { providerStatus: 3, timeout: 2, network: 1 };
@@ -233,6 +245,11 @@ function describeStatusFailure(status) {
   return isUnverifiedStatus(status) ? { ...failure, unverified: true } : failure;
 }
 
+// A speech server that redirects a request carrying custom headers is set up wrong.
+const REDIRECT_FAILURE = {
+  errorCode: "redirected",
+  error: "The server redirected the request to another address.",
+};
 function normalizeModelId(value) {
   return String(value || "")
     .trim()
@@ -279,11 +296,16 @@ async function probe(endpoint, request, fetchImpl, judge, init = { method: "GET"
     const response = await fetchImpl(endpoint, {
       ...init,
       headers: request.headers,
+      redirect: request.redirect,
       signal: controller.signal,
     });
     return await judge(response);
   } catch (error) {
-    return { failure: error?.name === "AbortError" ? TIMEOUT_FAILURE : NETWORK_FAILURE };
+    if (error?.name === "AbortError") return { failure: TIMEOUT_FAILURE };
+    return {
+      failure:
+        request.namesRedirect && isRefusedRedirect(error) ? REDIRECT_FAILURE : NETWORK_FAILURE,
+    };
   } finally {
     clearTimeout(timeout);
   }

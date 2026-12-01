@@ -17,6 +17,10 @@ async function mountUpcomingMeetings(t) {
     mockModules: {
       "/hooks/useSystemAudioPermission": `export const useSystemAudioPermission = () => ({ granted: true });`,
       "/TouchGrass": `export default function TouchGrass() { return null; }`,
+      "/ui/useToast": `
+        export const toasts = [];
+        export const useToast = () => ({ toast: (props) => toasts.push(props) });
+      `,
       "/utils/grassRustle": `
         export const rustles = [];
         export const createGrassRustle = () => {
@@ -31,8 +35,9 @@ async function mountUpcomingMeetings(t) {
     "/components/UpcomingMeetings.tsx"
   );
   const { rustles } = await vite.ssrLoadModule("/utils/grassRustle");
+  const { toasts } = await vite.ssrLoadModule("/components/ui/useToast");
   root = createRoot(container);
-  return { root, container, UpcomingMeetings, rustles };
+  return { root, container, UpcomingMeetings, rustles, toasts, vite };
 }
 
 function eventLaterToday() {

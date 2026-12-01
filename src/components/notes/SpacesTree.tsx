@@ -15,6 +15,8 @@ import {
   Search,
   Trash2,
 } from "../icons";
+import { FolderNotesPopover } from "./FolderNotesPopover";
+import { sidebarFolderNotes } from "./sidebarFolderNotes";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -35,8 +37,15 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { cn } from "../lib/utils";
 import { getCachedPlatform } from "../../utils/platform";
 import { treeHorizontalIntent, treeRowActionClearanceStyle } from "./treeDirection";
-import { defaultFolderDisplayName } from "./shared";
-import type { FolderItem, NoteItem } from "../../types/electron";
+import {
+  defaultFolderDisplayName,
+  folderMatchesQuery,
+  folderMutationErrorDescription,
+  folderPathLabel,
+  folderTree,
+  orderFoldersAsTree,
+} from "./shared";
+import type { FolderItem, FolderNameClash, NoteItem } from "../../types/electron";
 import {
   folderContainerKey,
   spaceContainerKey,
@@ -47,17 +56,34 @@ import {
   useExpandedContainers,
   useActiveContext,
   useActiveNoteId,
+  useActiveNote,
   useIsTreeLoading,
   setActiveContext,
   setActiveNoteId,
   setContainerExpanded,
   toggleContainerExpanded,
+  revealContainer,
   createFolder,
   renameFolder,
   deleteFolder,
+  setFolderParent,
   getNoteFromStore,
   getFoldersValue,
 } from "../../stores/noteStore";
+import { recordingNoteInFolders } from "../../stores/meetingRecordingStore";
+
+// A folder row's notes: the newest few, plus the open one, with the rest behind
+// the row's "more" popover.
+function folderRowNotes(
+  folder: FolderItem,
+  notesByContainer: Record<string, NoteItem[]>,
+  folderCounts: Record<number, number>,
+  activeNote: NoteItem | null
+): { notes: NoteItem[]; hiddenCount: number; total: number } {
+  const loaded = notesByContainer[folderContainerKey(folder.id)];
+  const total = folderCounts[folder.id] ?? loaded?.length ?? 0;
+  return { ...sidebarFolderNotes(loaded ?? [], activeNote, folder.id, total), total };
+}
 
 const FOLDER_INPUT_CLASS =
   "w-full h-6 bg-foreground/5 dark:bg-white/5 rounded px-2 text-xs text-foreground outline-none border border-primary/30 focus:border-primary/50";
@@ -92,15 +118,21 @@ const SUB_TRIGGER_CLASS = cn(
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
+export type TreeLevel = 1 | 2 | 3;
+
+// Inline-start indent by row kind and depth inside the space (0 = directly in
+// it). A subfolder sits with its parent's notes, and its own rows sit 24px
+// further in. Inline folder inputs take the folder indent.
+const ROW_INDENT: Record<"folder" | "note" | "more", Record<number, string>> = {
+  folder: { 0: "ps-2", 1: "ps-8" },
+  note: { 0: "ps-[30px]", 1: "ps-8", 2: "ps-14" },
+  more: { 1: "ps-8", 2: "ps-14" },
+};
+
 type TreeRow =
-  | { type: "folder"; key: string; folder: FolderItem; parentKey?: undefined }
-  | {
-      type: "note";
-      key: string;
-      note: NoteItem;
-      parentKey?: string;
-      level: 1 | 2;
-    };
+  | { type: "more"; key: string; folder: FolderItem; parentKey: string; level: TreeLevel }
+  | { type: "folder"; key: string; folder: FolderItem; parentKey?: string; level: TreeLevel }
+  | { type: "note"; key: string; note: NoteItem; parentKey?: string; level: TreeLevel };
 
 interface DropHandlers {
   onDragOver: (e: React.DragEvent) => void;
@@ -109,7 +141,7 @@ interface DropHandlers {
   onDrop: (e: React.DragEvent) => void;
 }
 
-interface RowA11yProps {
+export interface RowA11yProps {
   tabIndex: number;
   rowRef: (el: HTMLDivElement | null) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
@@ -341,6 +373,9 @@ function SearchableMoveSubmenu({
 
 function FolderRow({
   folder,
+  level,
+  indentClassName,
+  folders,
   isExpanded,
   isActive,
   count,
@@ -352,12 +387,17 @@ function FolderRow({
   onActivate,
   onToggle,
   onNewNote,
+  onNewSubfolder,
   onRename,
+  onMoveToFolder,
   onDelete,
   a11y,
   t,
 }: {
   folder: FolderItem;
+  level: TreeLevel;
+  indentClassName: string;
+  folders: FolderItem[];
   isExpanded: boolean;
   isActive: boolean;
   count: number;
@@ -369,17 +409,42 @@ function FolderRow({
   onActivate: () => void;
   onToggle: () => void;
   onNewNote: () => void;
+  onNewSubfolder: () => void;
   onRename: () => void;
+  onMoveToFolder: (parentFolderId: number | null) => void;
   onDelete: () => void;
   a11y: RowA11yProps;
   t: TFn;
 }) {
+  const [folderSearch, setFolderSearch] = useState("");
+  // The new subfolder's input mounts once the menu has closed, so the menu's
+  // focus handling can't take focus back from it.
+  const newSubfolderPicked = useRef(false);
   const displayName = defaultFolderDisplayName(folder, t);
+  const isSubfolder = folder.parent_folder_id != null;
+  // A subfolder keeps its current parent listed, as the disabled current row.
+  const parentOptions = useMemo(
+    () =>
+      folders.filter(
+        (f) => f.space_id === folder.space_id && f.id !== folder.id && f.parent_folder_id == null
+      ),
+    [folder, folders]
+  );
+  const canMoveToFolder =
+    !folders.some((f) => f.parent_folder_id === folder.id) &&
+    (isSubfolder || parentOptions.length > 0);
+  const filteredParents = useMemo(
+    () =>
+      folderSearch
+        ? parentOptions.filter((f) => folderMatchesQuery(f, t, folderSearch))
+        : parentOptions,
+    [parentOptions, folderSearch, t]
+  );
 
   return (
     <div
       role="treeitem"
-      aria-level={1}
+      aria-level={level}
       aria-expanded={isExpanded}
       aria-selected={isActive}
       aria-label={
@@ -395,7 +460,8 @@ function FolderRow({
       style={treeRowActionClearanceStyle()}
       className={cn(
         ROW_BASE_CLASS,
-        "h-7 pe-2 ps-2",
+        "h-7 pe-2",
+        indentClassName,
         isActive
           ? "bg-primary/8 dark:bg-primary/10"
           : "hover:bg-foreground/4 dark:hover:bg-white/4",
@@ -441,64 +507,134 @@ function FolderRow({
         >
           <Plus size={12} />
         </Button>
-        {(!folder.is_default || noteFilesEnabled) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions")}
-                onClick={(e) => e.stopPropagation()}
-                className={KEBAB_BUTTON_CLASS}
+        <DropdownMenu
+          onOpenChange={(open) => {
+            if (!open) setFolderSearch("");
+          }}
+        >
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("common.actions")}
+              onClick={(e) => e.stopPropagation()}
+              className={KEBAB_BUTTON_CLASS}
+            >
+              <MoreHorizontal size={12} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            sideOffset={4}
+            className="min-w-32"
+            onCloseAutoFocus={(event) => {
+              if (!newSubfolderPicked.current) return;
+              newSubfolderPicked.current = false;
+              event.preventDefault();
+              onNewSubfolder();
+            }}
+          >
+            {!isSubfolder && (
+              <DropdownMenuItem
+                onClick={(e) => {
+                  e.stopPropagation();
+                  newSubfolderPicked.current = true;
+                }}
+                className={MENU_ITEM_CLASS}
               >
-                <MoreHorizontal size={12} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={4} className="min-w-32">
-              {noteFilesEnabled && (
+                <Plus size={11} className="text-muted-foreground/70" />
+                {t("notes.context.newSubfolder")}
+              </DropdownMenuItem>
+            )}
+            {noteFilesEnabled && (
+              <DropdownMenuItem
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.electronAPI?.showFolderInExplorer?.(folder.id);
+                }}
+                className={MENU_ITEM_CLASS}
+              >
+                <ExternalLink size={11} className="text-muted-foreground/70" />
+                {t("notes.context.showInFileManager", { manager: fileManagerName })}
+              </DropdownMenuItem>
+            )}
+            {!folder.is_default && (
+              <>
+                {(!isSubfolder || noteFilesEnabled) && <DropdownMenuSeparator />}
                 <DropdownMenuItem
                   onClick={(e) => {
                     e.stopPropagation();
-                    window.electronAPI?.showFolderInExplorer?.(folder.name);
+                    onRename();
                   }}
                   className={MENU_ITEM_CLASS}
                 >
-                  <ExternalLink size={11} className="text-muted-foreground/70" />
-                  {t("notes.context.showInFileManager", { manager: fileManagerName })}
+                  <Pencil size={11} className="text-muted-foreground/70" />
+                  {t("notes.context.rename")}
                 </DropdownMenuItem>
-              )}
-              {!folder.is_default && (
-                <>
-                  {noteFilesEnabled && <DropdownMenuSeparator />}
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRename();
-                    }}
-                    className={MENU_ITEM_CLASS}
+                {canMoveToFolder && (
+                  <SearchableMoveSubmenu
+                    icon={<FolderOpen size={11} className="text-muted-foreground/70" />}
+                    label={t("notes.context.moveToFolder")}
+                    itemCount={parentOptions.length + (isSubfolder ? 1 : 0)}
+                    search={folderSearch}
+                    onSearchChange={setFolderSearch}
+                    searchPlaceholder={t("notes.context.searchFolders")}
                   >
-                    <Pencil size={11} className="text-muted-foreground/70" />
-                    {t("notes.context.rename")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete();
-                    }}
-                    className={cn(
-                      MENU_ITEM_CLASS,
-                      "text-destructive focus:text-destructive focus:bg-destructive/10"
+                    {isSubfolder && (
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onMoveToFolder(null);
+                        }}
+                        className={MENU_ITEM_CLASS}
+                      >
+                        <span className="truncate flex-1">{t("notes.folders.topLevel")}</span>
+                      </DropdownMenuItem>
                     )}
-                  >
-                    <Trash2 size={11} />
-                    {t("notes.context.delete")}
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+                    {filteredParents.map((parent) => {
+                      const isCurrent = parent.id === folder.parent_folder_id;
+                      return (
+                        <DropdownMenuItem
+                          key={parent.id}
+                          disabled={isCurrent}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMoveToFolder(parent.id);
+                          }}
+                          className={MENU_ITEM_CLASS}
+                        >
+                          <span dir="auto" className="truncate flex-1">
+                            {defaultFolderDisplayName(parent, t)}
+                          </span>
+                          {isCurrent && <Check size={9} className="text-primary shrink-0" />}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                    {folderSearch && !isSubfolder && filteredParents.length === 0 && (
+                      <p className="text-xs text-foreground/50 text-center py-1.5">
+                        {t("notes.context.noResults")}
+                      </p>
+                    )}
+                  </SearchableMoveSubmenu>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete();
+                  }}
+                  className={cn(
+                    MENU_ITEM_CLASS,
+                    "text-destructive focus:text-destructive focus:bg-destructive/10"
+                  )}
+                >
+                  <Trash2 size={11} />
+                  {t("notes.context.delete")}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </span>
     </div>
   );
@@ -529,7 +665,7 @@ function NoteLeaf({
   t,
 }: {
   note: NoteItem;
-  level: 1 | 2;
+  level: TreeLevel;
   indentClassName: string;
   isActive: boolean;
   isDragging: boolean;
@@ -555,14 +691,12 @@ function NoteLeaf({
 
   const moveOptions = useMemo<MoveOption[]>(
     () =>
-      folders
-        .filter((f) => f.space_id === note.space_id)
-        .map((folder) => ({
-          key: folderContainerKey(folder.id),
-          label: defaultFolderDisplayName(folder, t),
-          target: { spaceId: note.space_id, folderId: folder.id },
-          isCurrent: note.folder_id === folder.id,
-        })),
+      orderFoldersAsTree(folders.filter((f) => f.space_id === note.space_id)).map((folder) => ({
+        key: folderContainerKey(folder.id),
+        label: folderPathLabel(folder, folders, t),
+        target: { spaceId: note.space_id, folderId: folder.id },
+        isCurrent: note.folder_id === folder.id,
+      })),
     [folders, note.folder_id, note.space_id, t]
   );
 
@@ -777,11 +911,17 @@ export default function SpacesTree({
   const expanded = useExpandedContainers();
   const activeContext = useActiveContext();
   const activeNoteId = useActiveNoteId();
+  const activeNote = useActiveNote();
   const isTreeLoading = useIsTreeLoading();
   const noteFilesEnabled = useSettingsStore((s) => s.noteFilesEnabled);
 
-  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [creatingFolder, setCreatingFolder] = useState<{
+    spaceId: number;
+    parentFolderId: number | null;
+  } | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
+  // The folder whose overflow popover ("more") is open.
+  const [openFolderId, setOpenFolderId] = useState<number | null>(null);
   const [renamingFolderId, setRenamingFolderId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -799,11 +939,12 @@ export default function SpacesTree({
     [folders, personalSpace]
   );
   const rootNotes = spaceKey ? (notesByContainer[spaceKey] ?? []) : [];
+  const folderNodes = useMemo(() => folderTree(spaceFolders), [spaceFolders]);
 
   const targetLabel = (target: NoteMoveTarget): string => {
     if (target.folderId != null) {
       const folder = folders.find((f) => f.id === target.folderId);
-      return folder ? defaultFolderDisplayName(folder, t) : "";
+      return folder ? folderPathLabel(folder, folders, t) : "";
     }
     return t("notes.spaces.personal");
   };
@@ -813,20 +954,15 @@ export default function SpacesTree({
     undoToastIdRef.current = toast({
       title: t("notes.spaces.moved", { title, target }),
       duration: 8000,
-      action: (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            if (undoToastIdRef.current) dismiss(undoToastIdRef.current);
+      actions: [
+        {
+          label: t("notes.spaces.undo"),
+          onClick: () => {
             undoToastIdRef.current = null;
             onUndo();
-          }}
-          className="h-6 px-2 text-xs text-white/70 hover:text-white hover:bg-white/10"
-        >
-          {t("notes.spaces.undo")}
-        </Button>
-      ),
+          },
+        },
+      ],
     });
   };
 
@@ -883,20 +1019,48 @@ export default function SpacesTree({
   const visibleRows = useMemo<TreeRow[]>(() => {
     const rows: TreeRow[] = [];
     if (!spaceKey || !expanded.has(spaceKey)) return rows;
-    spaceFolders.forEach((folder) => {
+    const pushFolder = (
+      folder: FolderItem,
+      subfolders: FolderItem[],
+      level: TreeLevel,
+      parentKey?: string
+    ) => {
       const folderKey = folderContainerKey(folder.id);
-      rows.push({ type: "folder", key: folderKey, folder });
-      if (expanded.has(folderKey)) {
-        (notesByContainer[folderKey] ?? []).forEach((note) => {
-          rows.push({ type: "note", key: `n:${note.id}`, note, parentKey: folderKey, level: 2 });
+      rows.push({ type: "folder", key: folderKey, folder, parentKey, level });
+      if (!expanded.has(folderKey)) return;
+      const childLevel = (level + 1) as TreeLevel;
+      subfolders.forEach((subfolder) => pushFolder(subfolder, [], childLevel, folderKey));
+      const { notes: shownNotes, hiddenCount } = folderRowNotes(
+        folder,
+        notesByContainer,
+        folderCounts,
+        activeNote
+      );
+      shownNotes.forEach((note) => {
+        rows.push({
+          type: "note",
+          key: `n:${note.id}`,
+          note,
+          parentKey: folderKey,
+          level: childLevel,
+        });
+      });
+      if (hiddenCount > 0) {
+        rows.push({
+          type: "more",
+          key: `more:${folder.id}`,
+          folder,
+          parentKey: folderKey,
+          level: childLevel,
         });
       }
-    });
+    };
+    folderNodes.forEach(({ folder, subfolders }) => pushFolder(folder, subfolders, 1));
     (notesByContainer[spaceKey] ?? []).forEach((note) => {
       rows.push({ type: "note", key: `n:${note.id}`, note, level: 1 });
     });
     return rows;
-  }, [spaceKey, spaceFolders, notesByContainer, expanded]);
+  }, [spaceKey, folderNodes, notesByContainer, expanded, activeNote, folderCounts]);
 
   const effectiveFocusKey =
     focusedKey && visibleRows.some((r) => r.key === focusedKey)
@@ -916,7 +1080,9 @@ export default function SpacesTree({
   };
 
   const activateRow = (row: TreeRow) => {
-    if (row.type === "folder") {
+    if (row.type === "more") {
+      setOpenFolderId(row.folder.id);
+    } else if (row.type === "folder") {
       // Deselect the note so the main pane shows the folder overview.
       setActiveNoteId(null);
       setActiveContext(row.folder.space_id, row.folder.id);
@@ -931,17 +1097,69 @@ export default function SpacesTree({
     setRenameValue(folder.name);
   };
 
+  // What a folder takes with it when it's deleted: its subfolders, and DB-backed
+  // counts, since a large folder's notes are only partly loaded.
+  const folderContents = (folder: FolderItem): { subfolderCount: number; noteCount: number } => {
+    const subfolders = folderNodes.find((node) => node.folder.id === folder.id)?.subfolders ?? [];
+    return {
+      subfolderCount: subfolders.length,
+      noteCount: [folder, ...subfolders].reduce((sum, f) => sum + (folderCounts[f.id] ?? 0), 0),
+    };
+  };
+
+  // A folder holding the note being recorded isn't deleted: the recording would go on writing
+  // into a deleted note, and its transcript would go with the folder. The user stops it first.
+  const refuseDeleteWhileRecording = (recording: NoteItem): void => {
+    toast({
+      title: t("notes.folders.couldNotDelete"),
+      description: t("notes.folders.recordingInFolder", {
+        title: recording.title || t("notes.list.untitled"),
+      }),
+      variant: "destructive",
+    });
+  };
+
   const requestDeleteFolder = (folder: FolderItem) => {
-    const count = folderCounts[folder.id] ?? 0;
+    // Main deletes the subfolders and all their notes along with the folder.
+    const subfolders = folderNodes.find((node) => node.folder.id === folder.id)?.subfolders ?? [];
+    const folderIds = new Set([folder.id, ...subfolders.map((subfolder) => subfolder.id)]);
+    const recordingCheck = recordingNoteInFolders(folderIds);
+    if (recordingCheck) {
+      void recordingCheck.then((recording) => {
+        if (recording) refuseDeleteWhileRecording(recording);
+        else confirmDeleteFolder(folder, folderIds);
+      });
+      return;
+    }
+    confirmDeleteFolder(folder, folderIds);
+  };
+
+  const confirmDeleteFolder = (folder: FolderItem, folderIds: ReadonlySet<number>): void => {
+    const contents = folderContents(folder);
     showConfirmDialog({
       title: t("notes.folders.deleteTitle"),
       description:
-        count > 0
-          ? t("notes.folders.deleteDescription", { name: folder.name, count })
-          : t("notes.folders.deleteDescriptionEmpty", { name: folder.name }),
+        contents.subfolderCount > 0
+          ? t("notes.folders.deleteDescriptionSubfolders", {
+              name: folder.name,
+              subfolders: t("notes.folders.subfolderCount", { count: contents.subfolderCount }),
+              notes: t("notes.spaces.noteCount", { count: contents.noteCount }),
+            })
+          : contents.noteCount > 0
+            ? t("notes.folders.deleteDescription", {
+                name: folder.name,
+                count: contents.noteCount,
+              })
+            : t("notes.folders.deleteDescriptionEmpty", { name: folder.name }),
       confirmText: t("notes.folders.deleteConfirm"),
       variant: "destructive",
       onConfirm: async () => {
+        // A recording may have started in the folder while the dialog was open.
+        const recording = await recordingNoteInFolders(folderIds);
+        if (recording) {
+          refuseDeleteWhileRecording(recording);
+          return;
+        }
         const result = await deleteFolder(folder.id);
         if (!result.success && result.error) {
           toast({
@@ -965,7 +1183,7 @@ export default function SpacesTree({
     const horizontalIntent = treeHorizontalIntent(e.key, i18n.dir());
     if (horizontalIntent === "inward") {
       e.preventDefault();
-      if (row.type === "note") return;
+      if (row.type === "note" || row.type === "more") return;
       if (!expanded.has(row.key)) {
         setContainerExpanded(row.key, true);
       } else if (visibleRows[idx + 1]?.parentKey === row.key) {
@@ -975,7 +1193,7 @@ export default function SpacesTree({
     }
     if (horizontalIntent === "outward") {
       e.preventDefault();
-      if (row.type !== "note" && expanded.has(row.key)) {
+      if (row.type !== "note" && row.type !== "more" && expanded.has(row.key)) {
         setContainerExpanded(row.key, false);
       } else if (row.parentKey) {
         focusRow(row.parentKey);
@@ -1003,7 +1221,7 @@ export default function SpacesTree({
         if (row.type === "note") {
           focusRow(visibleRows[idx + 1]?.key ?? visibleRows[idx - 1]?.key);
           onDeleteNote(row.note.id);
-        } else if (!row.folder.is_default) {
+        } else if (row.type === "folder" && !row.folder.is_default) {
           requestDeleteFolder(row.folder);
         }
         break;
@@ -1028,31 +1246,66 @@ export default function SpacesTree({
     onFocus: () => setFocusedKey(key),
   });
 
-  const startCreateFolder = () => {
-    if (spaceKey) setContainerExpanded(spaceKey, true);
-    setCreatingFolder(true);
+  const startCreateFolder = (parentFolderId: number | null = null) => {
+    if (!personalSpace) return;
+    revealContainer(personalSpace.id, parentFolderId);
+    setCreatingFolder({ spaceId: personalSpace.id, parentFolderId });
     setNewFolderName("");
   };
 
   const confirmCreateFolder = async (): Promise<string | null> => {
+    const target = creatingFolder;
     const trimmed = newFolderName.trim();
-    const wasCreating = creatingFolder;
-    setCreatingFolder(false);
+    setCreatingFolder(null);
     setNewFolderName("");
-    if (!wasCreating || !personalSpace || !trimmed) return null;
-    const result = await createFolder(trimmed, personalSpace.id);
+    if (!target || !trimmed) return null;
+    const result = await createFolder(trimmed, target.spaceId, target.parentFolderId);
     if (result.success && result.folder) {
-      setActiveContext(personalSpace.id, result.folder.id);
+      setActiveContext(target.spaceId, result.folder.id);
       return folderContainerKey(result.folder.id);
     }
     if (result.error) {
       toast({
         title: t("notes.folders.couldNotCreate"),
-        description: t(localMutationErrorKey(result.error)),
+        description: folderMutationErrorDescription(result, folders, t, {
+          name: trimmed,
+          nested: target.parentFolderId != null,
+        }),
         variant: "destructive",
       });
     }
     return null;
+  };
+
+  // Runs a move of the folder under another folder and says why when main refuses.
+  const commitMoveFolderToParent = async (
+    folder: FolderItem,
+    parentFolderId: number | null
+  ): Promise<void> => {
+    const move = (parentId: number | null) =>
+      setFolderParent(folder.id, parentId).catch(
+        (err: unknown): { success: boolean; error?: string } & FolderNameClash => ({
+          success: false,
+          error: (err as Error).message,
+        })
+      );
+    const prevParentId = folder.parent_folder_id;
+    const result = await move(parentFolderId);
+    if (!result.success) {
+      toast({
+        title: t("notes.folders.couldNotMove"),
+        description: folderMutationErrorDescription(result, folders, t, {
+          name: folder.name,
+          nested: false,
+        }),
+        variant: "destructive",
+      });
+      return;
+    }
+    revealContainer(folder.space_id, parentFolderId);
+    const parent = folders.find((f) => f.id === parentFolderId);
+    const target = parent ? defaultFolderDisplayName(parent, t) : t("notes.folders.topLevel");
+    showUndoToast(folder.name, target, () => void move(prevParentId));
   };
 
   const confirmRename = async () => {
@@ -1065,7 +1318,10 @@ export default function SpacesTree({
     if (!result.success && result.error) {
       toast({
         title: t("notes.folders.couldNotRename"),
-        description: t(localMutationErrorKey(result.error)),
+        description: folderMutationErrorDescription(result, folders, t, {
+          name: trimmed,
+          nested: folders.find((folder) => folder.id === folderId)?.parent_folder_id != null,
+        }),
         variant: "destructive",
       });
     }
@@ -1073,7 +1329,7 @@ export default function SpacesTree({
 
   const renderNote = (
     note: NoteItem,
-    level: 1 | 2,
+    level: TreeLevel,
     indentClassName: string,
     parentKey?: string
   ) => (
@@ -1102,13 +1358,49 @@ export default function SpacesTree({
     />
   );
 
-  const renderFolder = (folder: FolderItem) => {
+  const renderNewFolderInput = (indentClassName: string, restoreFocus: () => void) => (
+    <div className={cn(indentClassName, "pe-2")}>
+      <input
+        dir="auto"
+        autoFocus
+        value={newFolderName}
+        onChange={(e) => setNewFolderName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            void confirmCreateFolder().then((key) => key && focusRowSoon(key));
+          }
+          if (e.key === "Escape") {
+            setCreatingFolder(null);
+            setNewFolderName("");
+            restoreFocus();
+          }
+        }}
+        onBlur={confirmCreateFolder}
+        placeholder={t("notes.folders.folderName")}
+        className={cn(FOLDER_INPUT_CLASS, "placeholder:text-foreground/45")}
+      />
+    </div>
+  );
+
+  const renderFolder = (
+    folder: FolderItem,
+    subfolders: FolderItem[],
+    depth: 0 | 1,
+    parentKey?: string
+  ) => {
     const folderKey = folderContainerKey(folder.id);
+    const level = (depth + 1) as TreeLevel;
+    const childLevel = (level + 1) as TreeLevel;
     const isExpanded = expanded.has(folderKey);
+    const {
+      notes: shownNotes,
+      hiddenCount,
+      total,
+    } = folderRowNotes(folder, notesByContainer, folderCounts, activeNote);
 
     if (renamingFolderId === folder.id) {
       return (
-        <div key={folder.id} role="none" className="ps-2 pe-2">
+        <div key={folder.id} role="none" className={cn(ROW_INDENT.folder[depth], "pe-2")}>
           <input
             dir="auto"
             autoFocus
@@ -1137,6 +1429,9 @@ export default function SpacesTree({
       <div key={folder.id} role="none">
         <FolderRow
           folder={folder}
+          level={level}
+          indentClassName={ROW_INDENT.folder[depth]}
+          folders={folders}
           isExpanded={isExpanded}
           isActive={activeNoteId == null && activeContext?.folderId === folder.id}
           count={folderCounts[folder.id] ?? 0}
@@ -1150,18 +1445,47 @@ export default function SpacesTree({
           })}
           noteFilesEnabled={noteFilesEnabled}
           fileManagerName={fileManagerName}
-          onActivate={() => activateRow({ type: "folder", key: folderKey, folder })}
+          onActivate={() =>
+            activateRow({ type: "folder", key: folderKey, folder, parentKey, level })
+          }
           onToggle={() => toggleContainerExpanded(folderKey)}
           onNewNote={() => onNewNote(folder.space_id, folder.id)}
+          onNewSubfolder={() => startCreateFolder(folder.id)}
           onRename={() => startRenameFolder(folder)}
+          onMoveToFolder={(parentFolderId) => void commitMoveFolderToParent(folder, parentFolderId)}
           onDelete={() => requestDeleteFolder(folder)}
           a11y={a11yFor(folderKey)}
           t={t}
         />
         <TreeChildren open={isExpanded}>
           <div className="space-y-px">
-            {(notesByContainer[folderKey] ?? []).map((note) =>
-              renderNote(note, 2, "ps-8", folderKey)
+            {subfolders.map((subfolder) => renderFolder(subfolder, [], 1, folderKey))}
+            {creatingFolder?.parentFolderId === folder.id &&
+              renderNewFolderInput(ROW_INDENT.folder[depth + 1], () => focusRowSoon(folderKey))}
+            {shownNotes.map((note) =>
+              renderNote(note, childLevel, ROW_INDENT.note[depth + 1], folderKey)
+            )}
+            {hiddenCount > 0 && (
+              <FolderNotesPopover
+                folder={folder}
+                total={total}
+                hiddenCount={hiddenCount}
+                activeNoteId={activeNoteId}
+                level={childLevel}
+                indentClassName={ROW_INDENT.more[depth + 1]}
+                open={openFolderId === folder.id}
+                onOpenChange={(open) => setOpenFolderId(open ? folder.id : null)}
+                a11y={a11yFor(`more:${folder.id}`)}
+                onPick={(note, keyboard) => {
+                  setActiveNoteId(note.id);
+                  if (keyboard) focusRowSoon(`n:${note.id}`);
+                  else setFocusedKey(`n:${note.id}`);
+                }}
+                onOpenFolder={() => {
+                  setActiveNoteId(null);
+                  setActiveContext(folder.space_id, folder.id);
+                }}
+              />
             )}
           </div>
         </TreeChildren>
@@ -1206,7 +1530,7 @@ export default function SpacesTree({
                   variant="ghost"
                   size="icon"
                   aria-label={t("notes.context.newFolder")}
-                  onClick={startCreateFolder}
+                  onClick={() => startCreateFolder()}
                   className={cn(HOVER_REVEAL_BUTTON_CLASS, "group-hover/section:opacity-100")}
                 >
                   <Plus size={12} />
@@ -1218,31 +1542,13 @@ export default function SpacesTree({
             <TreeChildren open={sectionExpanded} grouped={false}>
               {/* The personal space remains the storage boundary but is flattened in the UI. */}
               <div className="space-y-px">
-                {spaceFolders.map(renderFolder)}
-                {creatingFolder && (
-                  <div className="ps-2 pe-2">
-                    <input
-                      dir="auto"
-                      autoFocus
-                      value={newFolderName}
-                      onChange={(e) => setNewFolderName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          void confirmCreateFolder().then((key) => key && focusRowSoon(key));
-                        }
-                        if (e.key === "Escape") {
-                          setCreatingFolder(false);
-                          setNewFolderName("");
-                          sectionToggleRef.current?.focus();
-                        }
-                      }}
-                      onBlur={confirmCreateFolder}
-                      placeholder={t("notes.folders.folderName")}
-                      className={cn(FOLDER_INPUT_CLASS, "placeholder:text-foreground/45")}
-                    />
-                  </div>
-                )}
-                {rootNotes.map((note) => renderNote(note, 1, "ps-[30px]"))}
+                {folderNodes.map(({ folder, subfolders }) => renderFolder(folder, subfolders, 0))}
+                {creatingFolder?.parentFolderId == null &&
+                  creatingFolder?.spaceId === personalSpace.id &&
+                  renderNewFolderInput(ROW_INDENT.folder[0], () =>
+                    sectionToggleRef.current?.focus()
+                  )}
+                {rootNotes.map((note) => renderNote(note, 1, ROW_INDENT.note[0]))}
               </div>
             </TreeChildren>
           )}

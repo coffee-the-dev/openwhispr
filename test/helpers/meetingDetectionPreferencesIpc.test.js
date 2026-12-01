@@ -1,3 +1,4 @@
+const { withDevicePolicy } = require("./harness/devicePolicy");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
@@ -78,9 +79,11 @@ test.before(() => {
     meetingDetectionEngine: { setPreferences: (prefs) => applied.push(prefs) },
   };
   Ctor.prototype.setupHandlers.call(
-    new Proxy(target, {
-      get: (value, property) => (property in value ? value[property] : anything()),
-    })
+    withDevicePolicy(
+      new Proxy(target, {
+        get: (value, property) => (property in value ? value[property] : anything()),
+      })
+    )
   );
 });
 
@@ -124,4 +127,26 @@ test("a non-object payload is rejected without touching the detectors", async ()
   applied.length = 0;
   assert.deepEqual(await sync(null), { success: false, error: "Invalid preferences" });
   assert.deepEqual(applied, []);
+});
+
+test("the ignored-app list reaches the engine as app ids", async () => {
+  const ignored = [];
+  target.meetingDetectionEngine.setIgnoredApps = (appIds) => ignored.push(appIds);
+  await sync({
+    meetingDetectionIgnoredApps: [{ id: "orca.exe", name: "Orca" }, { name: "no id" }],
+  });
+  assert.deepEqual(ignored, [["orca.exe"]]);
+});
+
+test("a refused calendar Join reports the refusal to the panel that asked", async () => {
+  const refusal = { success: false, code: "POLICY_MEETING_RECORDING_DISABLED", error: "off" };
+  let next = refusal;
+  target.meetingDetectionEngine = {
+    setPreferences: (prefs) => applied.push(prefs),
+    joinCalendarMeeting: async () => next,
+  };
+  const join = () => handlers.get("join-calendar-meeting")({ sender: {} }, "event-1");
+  assert.deepEqual(await join(), refusal);
+  next = undefined;
+  assert.deepEqual(await join(), { success: true });
 });

@@ -8,21 +8,26 @@ import {
   useActiveContext,
 } from "../stores/noteStore";
 import { startRecording, useMeetingRecordingStore } from "../stores/meetingRecordingStore";
-import { parseTranscriptSegments } from "../utils/parseTranscriptSegments";
 import { isExplicitSpeakerCount, resolveExpectedSpeakerCount } from "../utils/participants";
 import { isMeetingAutoEndEligible } from "../helpers/meetingRecordingSession";
 
 /** Start a meeting recording seeded with the note's transcript and speaker setup. */
-export function startRecordingForNote(note: NoteItem | null): Promise<void> {
+export function startRecordingForNote(
+  note: NoteItem | null,
+  startSource: string,
+  canAutoStart?: () => boolean
+): ReturnType<typeof startRecording> {
   return startRecording({
     noteId: note?.id ?? null,
     noteTitle: note?.title ?? null,
     folderId: note?.folder_id ?? null,
-    seedSegments: note?.transcript ? parseTranscriptSegments(note.transcript) : [],
+    noteTranscript: note?.transcript ?? null,
     diarizationEnabled: note?.diarization_enabled == null ? null : note.diarization_enabled === 1,
     expectedCount: resolveExpectedSpeakerCount(note),
     expectedCountIsExplicit: isExplicitSpeakerCount(note?.expected_speaker_count),
     autoEndEligible: isMeetingAutoEndEligible(note),
+    startSource,
+    canAutoStart,
   });
 }
 
@@ -30,7 +35,7 @@ export function startRecordingForNote(note: NoteItem | null): Promise<void> {
  * Creates a note, opens it, and starts recording into it. A null space resolves
  * to the private space in the database, so this works before the Notes tree loads.
  */
-export function useCreateNote() {
+export function useCreateNote(canAutoStart?: () => boolean) {
   const { t } = useTranslation();
   const activeContext = useActiveContext();
   const isRecording = useMeetingRecordingStore((s) => s.isRecording);
@@ -51,9 +56,11 @@ export function useCreateNote() {
       revealContainer(result.note.space_id, result.note.folder_id);
       setActiveNoteId(result.note.id);
       // A new note is a recording waiting to happen: start it unless one is already live.
-      if (!isRecording) void startRecordingForNote(result.note);
+      if (!isRecording && (canAutoStart?.() ?? true)) {
+        void startRecordingForNote(result.note, "new-note", canAutoStart);
+      }
     },
-    [t, isRecording]
+    [t, isRecording, canAutoStart]
   );
 
   const createNote = useCallback(

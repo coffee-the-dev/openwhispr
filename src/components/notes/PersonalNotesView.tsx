@@ -17,7 +17,10 @@ import { buildNoteRunInput } from "../../helpers/templatePrompts";
 import { useSettingsStore, selectResolvedNoteFormatting } from "../../stores/settingsStore";
 import { cn } from "../lib/utils";
 import logger from "../../utils/logger";
-import { parseTranscriptSegments } from "../../utils/parseTranscriptSegments";
+import {
+  parseTranscriptSegments,
+  speakerlessTranscriptText,
+} from "../../utils/parseTranscriptSegments";
 import { isExplicitSpeakerCount, resolveExpectedSpeakerCount } from "../../utils/participants";
 import {
   buildLlmTranscript,
@@ -26,7 +29,7 @@ import {
   type MeetingIdentity,
 } from "../../utils/llmTranscript";
 import type { MentionPerson } from "../../utils/mentionMarkdown";
-import type { CalendarAttendee } from "../../types/calendar";
+import type { CalendarAttendee, CalendarEvent } from "../../types/calendar";
 import {
   useNotes,
   useSpaces,
@@ -57,7 +60,12 @@ import {
 import { useNotesOnboarding } from "../../hooks/useNotesOnboarding";
 import { startRecordingForNote, useCreateNote } from "../../hooks/useCreateNote";
 import NotesOnboarding from "./NotesOnboarding";
-import { defaultFolderDisplayName, notesEmptyTitleKey } from "./shared";
+import {
+  folderMutationErrorDescription,
+  folderPathLabel,
+  notesEmptyTitleKey,
+  orderFoldersAsTree,
+} from "./shared";
 import { isRegenerableNoteTitle } from "../../helpers/regenerableNoteTitle";
 import { isMeetingAutoEndEligible } from "../../helpers/meetingRecordingSession";
 import {
@@ -112,6 +120,8 @@ interface PersonalNotesViewProps {
     noteId: number;
     folderId: number | null;
     event: any;
+    startSource?: string;
+    noteSessionId?: string;
   } | null;
   onMeetingRecordingRequestHandled?: () => void;
 }
@@ -236,6 +246,7 @@ export default function PersonalNotesView({
   const sessionDiarizationEnabled = useMeetingRecordingStore((s) => s.sessionDiarizationEnabled);
   const sessionExpectedCount = useMeetingRecordingStore((s) => s.sessionExpectedCount);
   const userTouchedStepper = useMeetingRecordingStore((s) => s.userTouchedStepper);
+  const liveSpeakerDetectionActive = useMeetingRecordingStore((s) => s.liveSpeakerDetectionActive);
 
   const spaces = useSpaces();
   const folders = useFolders();
@@ -262,28 +273,48 @@ export default function PersonalNotesView({
   const activeFolderName = useMemo(() => {
     if (!activeNote?.folder_id) return null;
     const folder = folders.find((f) => f.id === activeNote.folder_id);
-    return folder ? defaultFolderDisplayName(folder, t) : null;
+    return folder ? folderPathLabel(folder, folders, t) : null;
   }, [activeNote?.folder_id, folders, t]);
 
   // The editor's move-to-folder chip only offers folders in the note's own
   // space; cross-space moves change the audience and need an explicit confirm.
   const editorFolders = useMemo(
-    () => (activeNote ? folders.filter((f) => f.space_id === activeNote.space_id) : folders),
+    () =>
+      orderFoldersAsTree(
+        activeNote ? folders.filter((f) => f.space_id === activeNote.space_id) : folders
+      ),
     [activeNote, folders]
   );
 
-  const [calendarEventName, setCalendarEventName] = useState<string | null>(null);
+  // The linked event's stored row, tagged with the id it was looked up for so a
+  // stale lookup never shows against another link.
+  const [linkedEventLookup, setLinkedEventLookup] = useState<{
+    id: string;
+    event: CalendarEvent | null;
+  } | null>(null);
+  const linkedEventId = activeNote?.calendar_event_id || null;
   useEffect(() => {
-    if (!activeNote?.calendar_event_id) {
-      setCalendarEventName(null);
-      return;
-    }
-    window.electronAPI.calendarGetEvent?.(activeNote.calendar_event_id).then((result) => {
-      setCalendarEventName(result?.success && result.event?.summary ? result.event.summary : null);
+    if (!linkedEventId) return;
+    let cancelled = false;
+    window.electronAPI.calendarGetEvent?.(linkedEventId).then((result) => {
+      if (!cancelled) {
+        setLinkedEventLookup({ id: linkedEventId, event: result?.success ? result.event : null });
+      }
     });
-  }, [activeNote?.calendar_event_id]);
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedEventId]);
+  const linkedEvent = !linkedEventId
+    ? null
+    : linkedEventLookup?.id === linkedEventId
+      ? linkedEventLookup.event
+      : undefined;
 
-  const startRecording = useCallback(() => startRecordingForNote(activeNote ?? null), [activeNote]);
+  const startRecording = useCallback(
+    () => startRecordingForNote(activeNote ?? null, "record-button"),
+    [activeNote]
+  );
 
   const stopRecording = useCallback(async () => {
     await storeStopRecording();
@@ -516,12 +547,15 @@ export default function PersonalNotesView({
       } else if (result.error) {
         toast({
           title: t("notes.folders.couldNotCreate"),
-          description: result.error,
+          description: folderMutationErrorDescription(result, folders, t, {
+            name: folderName,
+            nested: false,
+          }),
           variant: "destructive",
         });
       }
     },
-    [privateSpaceId, handleMoveToFolder, toast, t]
+    [privateSpaceId, handleMoveToFolder, toast, t, folders]
   );
 
   const {
@@ -573,30 +607,47 @@ export default function PersonalNotesView({
     [activeNoteId]
   );
 
+  const handledMeetingRequest = useRef<typeof meetingRecordingRequest>(null);
   useEffect(() => {
-    if (!meetingRecordingRequest || activeNoteId !== meetingRecordingRequest.noteId) return;
+    if (
+      !meetingRecordingRequest ||
+      activeNoteId !== meetingRecordingRequest.noteId ||
+      handledMeetingRequest.current === meetingRecordingRequest
+    )
+      return;
+    handledMeetingRequest.current = meetingRecordingRequest;
     const note = activeNote?.id === meetingRecordingRequest.noteId ? activeNote : null;
-    const seedSegments = note?.transcript ? parseTranscriptSegments(note.transcript) : [];
+    // Consume before setup can outlive the notes view and be replayed on remount.
+    onMeetingRecordingRequestHandled?.();
     void storeStartRecording({
       noteId: meetingRecordingRequest.noteId,
       noteTitle: note?.title ?? null,
       folderId: note ? note.folder_id : (meetingRecordingRequest.folderId ?? null),
-      seedSegments,
+      noteTranscript: note?.transcript ?? null,
       diarizationEnabled: note?.diarization_enabled == null ? null : note.diarization_enabled === 1,
       expectedCount: resolveExpectedSpeakerCount(note),
       expectedCountIsExplicit: isExplicitSpeakerCount(note?.expected_speaker_count),
       // Requests come from meeting detection, so a note that hasn't loaded
       // yet is still a meeting note.
       autoEndEligible: note ? isMeetingAutoEndEligible(note) : true,
+      startSource: meetingRecordingRequest.startSource,
     })
+      .then(async (started) => {
+        if (started === false) await window.electronAPI?.restoreFromMeetingMode?.();
+        // A note session is released without a recording when none started.
+        if (!started && meetingRecordingRequest.noteSessionId) {
+          await window.electronAPI?.meetingNoteOpenedWithoutRecording?.(
+            meetingRecordingRequest.noteSessionId
+          );
+        }
+      })
       .catch((error) => {
         logger.warn(
           "Failed to handle automatic meeting recording request",
           { error: (error as Error).message },
           "meeting"
         );
-      })
-      .finally(() => onMeetingRecordingRequestHandled?.());
+      });
   }, [meetingRecordingRequest, activeNoteId, activeNote, onMeetingRecordingRequestHandled]);
 
   // Final and periodic transcript persistence live in MeetingRecordingMount /
@@ -616,52 +667,67 @@ export default function PersonalNotesView({
     const noteContent = editorNote.content;
     const hasNotes = !!noteContent.trim();
     if (!hasNotes && !rawTranscript) return;
+    // Uploads made before their text moved into the transcript keep it as the
+    // note's text with no transcript; newer ones whose provider named no
+    // speakers store it as segments without any. Either way nothing shows who
+    // speaks, so it runs as a plain transcript (#2666).
+    const transcriptInContent = !rawTranscript && editorNote.note_type === "upload";
+    const segments = parseTranscriptSegments(rawTranscript);
+    const speakerlessText = speakerlessTranscriptText(segments);
+    const transcriptText = transcriptInContent ? noteContent : (speakerlessText ?? rawTranscript);
 
     let formattedTranscript = "";
     let meetingContext = "";
     let isMeetingNote = false;
+    let hasPlainTranscript = false;
     let knownPeople: MentionPerson[] = [];
-    if (rawTranscript) {
-      const segments = parseTranscriptSegments(rawTranscript);
-      if (segments.length > 0) {
+    if (transcriptText) {
+      const identity: MeetingIdentity = {
+        selfName: userName.trim() || null,
+        selfEmail: null,
+        participants: parseNoteParticipants(editorNote.participants),
+      };
+      if (segments.length > 0 && speakerlessText === null) {
         isMeetingNote = true;
         const mappingRows =
           (await window.electronAPI?.getSpeakerMappings?.(editorNote.id).catch(() => [])) || [];
         const speakerMappings: Record<string, string> = {};
         for (const m of mappingRows) speakerMappings[m.speaker_id] = m.display_name;
 
-        const identity: MeetingIdentity = {
-          selfName: userName.trim() || null,
-          selfEmail: null,
-          participants: parseNoteParticipants(editorNote.participants),
-        };
         const selfLabel = identity.selfName || t("notes.speaker.you");
         meetingContext = buildMeetingContext(identity, selfLabel);
         formattedTranscript = buildLlmTranscript(segments, speakerMappings, selfLabel, t);
         knownPeople = collectKnownPeople(identity, speakerMappings, segments);
+      } else {
+        // Plain text shows no speakers, so the run gets no Meeting Context: the model
+        // can't tell who "I" is, and an invitee list invites guessed owners. The user
+        // and the invitees still turn an owner the transcript names into a mention (#2666).
+        hasPlainTranscript = true;
+        knownPeople = collectKnownPeople(identity, {}, []);
       }
       if (!formattedTranscript) {
-        formattedTranscript = rawTranscript;
+        formattedTranscript = transcriptText;
       }
     }
 
     const { input, fromSummary, material } = buildNoteRunInput(action, {
       summary: editorEnhancedContent,
-      notes: noteContent,
+      notes: transcriptInContent ? "" : noteContent,
       meetingContext,
       transcript: formattedTranscript,
     });
     runAction(action, input, makeContentHash(`${noteContent}\n${rawTranscript}`), {
       modelId: effectiveModelId,
       isMeetingNote,
+      hasPlainTranscript,
       knownPeople,
       fromSummary,
       material,
-      allowTitleGeneration: isRegenerableNoteTitle(
-        editorNote.title,
-        [t("notes.list.untitledNote"), t("notes.list.newNote"), t("notes.sidebar.newNote")],
-        calendarEventName
-      ),
+      allowTitleGeneration: isRegenerableNoteTitle(editorNote.title, [
+        t("notes.list.untitledNote"),
+        t("notes.list.newNote"),
+        t("notes.sidebar.newNote"),
+      ]),
     });
   };
 
@@ -742,10 +808,11 @@ export default function PersonalNotesView({
               sessionDiarizationEnabled={sessionDiarizationEnabled}
               sessionExpectedCount={sessionExpectedCount}
               userTouchedStepper={userTouchedStepper}
+              liveSpeakerDetectionActive={liveSpeakerDetectionActive}
               onSetSessionDiarizationEnabled={setSessionDiarizationEnabled}
               onSetSessionExpectedCount={setSessionExpectedCount}
               folderName={activeFolderName}
-              calendarEventName={calendarEventName}
+              linkedEvent={linkedEvent}
               folders={editorFolders}
               onMoveToFolder={handleMoveToFolder}
               onCreateFolderAndMove={handleCreateFolderAndMove}

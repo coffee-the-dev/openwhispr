@@ -123,8 +123,9 @@ function makeWindowManagerStub() {
     sendCancelActiveDictation: () => {
       calls.cancel += 1;
     },
-    setDictationLifecycleState: (state, kind) => {
-      calls.lifecycle.push([state, kind]);
+    setDictationLifecycleState: (state, attempt, voiceAgentRequested) => {
+      calls.lifecycle.push([state, attempt, voiceAgentRequested]);
+      return true;
     },
     setDictationAudioLevel: (level) => {
       calls.levels.push(level);
@@ -161,7 +162,7 @@ test.before(() => {
     "set-agent-dictation-pill-interactivity must be registered"
   );
   assert.ok(
-    onHandlers.get("dictation-lifecycle-state-changed"),
+    handlers.get("dictation-lifecycle-state-changed"),
     "dictation-lifecycle-state-changed must be registered"
   );
   assert.ok(
@@ -267,12 +268,12 @@ test("audio levels are accepted only from the dictation renderer", () => {
 test("lifecycle reports are accepted only from the dictation renderer", () => {
   const { stub, calls, mainContents } = makeWindowManagerStub();
   installWindowManager(stub);
-  const lifecycleHandler = onHandlers.get("dictation-lifecycle-state-changed");
+  const lifecycleHandler = handlers.get("dictation-lifecycle-state-changed");
 
-  lifecycleHandler({ sender: {} }, "recording", "dictation");
+  assert.equal(lifecycleHandler({ sender: {} }, "recording", "attempt-1", true), false);
   assert.deepEqual(calls.lifecycle, []);
-  lifecycleHandler({ sender: mainContents }, "recording", "dictation");
-  assert.deepEqual(calls.lifecycle, [["recording", "dictation"]]);
+  assert.equal(lifecycleHandler({ sender: mainContents }, "recording", "attempt-1", true), true);
+  assert.deepEqual(calls.lifecycle, [["recording", "attempt-1", true]]);
 });
 
 // Bonus: the third `ipcMain.on` handler added alongside the two above shares

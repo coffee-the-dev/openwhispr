@@ -7,6 +7,7 @@
 // erasable TypeScript syntax only, explicit import extensions, no store imports.
 import { buildApiUrl, normalizeBaseUrl } from "../config/constants.ts";
 import { isSecureHttpEndpoint } from "../utils/urlUtils.ts";
+import { getBaseLanguageCode, getProviderLanguageHint } from "../utils/languageSupport.ts";
 import {
   isSelfHostedTranscription,
   resolveSelfHostedTranscriptionModel,
@@ -55,11 +56,10 @@ export function resolveTranscriptionRoute({
   request,
 }: TranscriptionRouteInput): TranscriptionRoute {
   const s = settings || {};
-  const language =
-    request?.effectiveLanguage ??
-    (!s.preferredLanguage || s.preferredLanguage === "auto"
+  const requestedLanguage =
+    request?.effectiveLanguage === "auto"
       ? undefined
-      : s.preferredLanguage.split("-")[0]);
+      : (request?.effectiveLanguage ?? getBaseLanguageCode(s.preferredLanguage));
 
   // Self-hosted wins over everything, including stale useLocalWhisper flags.
   if (s.transcriptionMode === "self-hosted") {
@@ -74,7 +74,8 @@ export function resolveTranscriptionRoute({
       transport: "http-batch",
       endpoint: buildApiUrl(base, "/audio/transcriptions"),
       model: resolveSelfHostedTranscriptionModel(s),
-      language,
+      // A language only a hosted provider transcribes is left to the server's detection.
+      language: getProviderLanguageHint("self-hosted", requestedLanguage),
     };
   }
 

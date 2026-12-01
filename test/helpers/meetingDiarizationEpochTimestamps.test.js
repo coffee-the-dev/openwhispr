@@ -8,6 +8,9 @@ const originalLoad = Module._load;
 
 // ipcHandlers and diarization.js reach for electron at load time; speaker
 // embeddings stay off so the diarized path needs no ONNX worker.
+// Voices per cluster id; without any, a call with no count is one remote speaker.
+let voices = new Map();
+
 Module._load = function loadWithMocks(request, parent, isMain) {
   if (request === "electron") {
     return {
@@ -39,7 +42,11 @@ Module._load = function loadWithMocks(request, parent, isMain) {
     };
   }
   if (parent?.filename === handlersModulePath && request === "./speakerEmbeddings") {
-    return { isAvailable: () => false };
+    return {
+      isAvailable: () => false,
+      extractClusterCentroids: async () => voices,
+      cosineSimilarity: (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0),
+    };
   }
   return originalLoad.call(this, request, parent, isMain);
 };
@@ -177,6 +184,10 @@ test("a row spanning a speaker turn comes back as one row per speaker", async ()
       timestamp: START_MS + 5000,
     },
   ];
+  voices = new Map([
+    ["speaker_00", [1, 0]],
+    ["speaker_01", [0, 1]],
+  ]);
   const payload = await runMainDiarization(stripIds(live), {
     clusters: [
       { start: 0, end: 3.5, speaker: "speaker_00" },
@@ -184,6 +195,7 @@ test("a row spanning a speaker turn comes back as one row per speaker", async ()
       { start: 5, end: 10, speaker: "speaker_00" },
     ],
   });
+  voices = new Map();
   const merged = runRendererCompletion(live, payload);
 
   assert.deepEqual(rows(merged), [

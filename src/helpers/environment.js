@@ -10,6 +10,7 @@ const { SCOPE_API_KEYS } = require("../config/secretKeys");
 const SECRET_KEYS = [
   ...SCOPE_API_KEYS.map((k) => k.env),
   "CUSTOM_TRANSCRIPTION_API_KEY",
+  "SELF_HOSTED_STT_HEADERS",
   "CUSTOM_CLEANUP_API_KEY",
 ];
 
@@ -69,6 +70,8 @@ const PERSISTED_KEYS = [
   "WHISPER_THREADS",
   "TRANSCRIPTION_GPU_UUID",
   "INTELLIGENCE_GPU_UUID",
+  // Written by the Settings debug toggle (set-debug-logging)
+  "OPENWHISPR_LOG_LEVEL",
 ];
 
 // Module-level so writes are serialized across all instances — hotkeyManager
@@ -247,7 +250,11 @@ class EnvironmentManager {
     for (const key of PERSISTED_KEYS) {
       if (stripSecrets && SECRET_KEY_SET.has(key)) continue;
       if (process.env[key]) {
-        envContent += `${key}=${process.env[key]}\n`;
+        const value =
+          key === "SELF_HOSTED_STT_HEADERS" && !process.env[key].startsWith("base64:")
+            ? `base64:${Buffer.from(process.env[key], "utf8").toString("base64")}`
+            : process.env[key];
+        envContent += `${key}=${value}\n`;
       }
     }
     const tmpPath = `${envPath}.tmp`;
@@ -274,6 +281,17 @@ class EnvironmentManager {
       delete process.env[envVarName];
     }
     return { success: true };
+  }
+
+  getSelfHostedSttHeaders() {
+    const value = this._getKey("SELF_HOSTED_STT_HEADERS");
+    return value.startsWith("base64:")
+      ? Buffer.from(value.slice(7), "base64").toString("utf8")
+      : value;
+  }
+
+  saveSelfHostedSttHeaders(value) {
+    return this._saveKey("SELF_HOSTED_STT_HEADERS", value);
   }
 
   getCustomTranscriptionKey() {
@@ -405,6 +423,40 @@ class EnvironmentManager {
     return { success: true, path: envPath };
   }
 
+  saveDebugLogging(enabled) {
+    const logLevel = enabled ? "debug" : "info";
+    const envPath = path.join(app.getPath("userData"), ".env");
+    // Queue the entire read-modify-write so other saves cannot restore a stale level.
+    envWriteQueue = envWriteQueue
+      .catch(() => {})
+      .then(async () => {
+        let content = "";
+        try {
+          content = await fsPromises.readFile(envPath, "utf8");
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
+
+        const lines = content.split("\n");
+        const logLevelIndex = lines.findIndex((line) =>
+          line.trim().startsWith("OPENWHISPR_LOG_LEVEL=")
+        );
+        const logLevelLine = `OPENWHISPR_LOG_LEVEL=${logLevel}`;
+        if (logLevelIndex !== -1) {
+          lines[logLevelIndex] = logLevelLine;
+        } else {
+          if (lines[lines.length - 1] !== "") lines.push("");
+          lines.push(logLevelLine);
+        }
+
+        const tmpPath = `${envPath}.tmp`;
+        await fsPromises.writeFile(tmpPath, lines.join("\n"), "utf8");
+        await fsPromises.rename(tmpPath, envPath);
+        process.env.OPENWHISPR_LOG_LEVEL = logLevel;
+      });
+    return envWriteQueue;
+  }
+
   async clearAllPersistedData() {
     for (const envVarName of PERSISTED_KEYS) {
       delete process.env[envVarName];
@@ -420,8 +472,8 @@ class EnvironmentManager {
 
   // Removes a single key's line from .env, preserving every other line
   // verbatim. saveAllKeysToEnvFile() would instead regenerate the file from
-  // PERSISTED_KEYS, dropping hand-added lines (e.g. OPENWHISPR_LOG_LEVEL) and
-  // materializing session/shell env values into the file.
+  // PERSISTED_KEYS, dropping hand-added lines and materializing session/shell
+  // env values into the file.
   removeKeyFromEnvFile(key) {
     const envPath = path.join(app.getPath("userData"), ".env");
     envWriteQueue = envWriteQueue.catch(() => {}).then(() => this._removeKeyLine(envPath, key));

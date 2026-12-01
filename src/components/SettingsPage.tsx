@@ -100,10 +100,12 @@ import type { InferenceModeOption } from "./ui/SettingsSection";
 import { useSettingsLayout } from "./ui/useSettingsLayout";
 import { TabPanel } from "./ui/TabPanel";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { loadFolders, initializeNotesTree } from "../stores/noteStore.js";
+import { loadFolders, initializeNotesTree } from "../stores/noteStore";
 import { formatBytes } from "../utils/formatBytes";
+import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
 import {
   clearMissingLocalModelSelections,
+  selectedLocalSpeechModelIds,
   useSettingsStore,
   type HotkeyRegistrationResult,
 } from "../stores/settingsStore";
@@ -477,6 +479,8 @@ function TranscriptionSection({
   const { t } = useTranslation();
   const customTranscriptionApiKey = useSettingsStore((s) => s.customTranscriptionApiKey);
   const setCustomTranscriptionApiKey = useSettingsStore((s) => s.setCustomTranscriptionApiKey);
+  const selfHostedHeaders = useSettingsStore((s) => s.selfHostedSttHeaders.dictation);
+  const setSelfHostedSttHeaders = useSettingsStore((s) => s.setSelfHostedSttHeaders);
   const transcriptionModes: InferenceModeOption<TranscriptionMode>[] = [
     {
       id: "local",
@@ -576,6 +580,8 @@ function TranscriptionSection({
             onModelChange={setRemoteTranscriptionModel}
             apiKey={customTranscriptionApiKey}
             onApiKeyChange={setCustomTranscriptionApiKey}
+            headers={selfHostedHeaders}
+            onHeadersChange={(rows) => setSelfHostedSttHeaders("dictation", rows)}
           />
           <p className="text-xs text-muted-foreground">
             {t("settingsPage.selfHosted.previewUnavailable")}
@@ -997,6 +1003,12 @@ export default function SettingsPage({
     (s) => s.meetingLocalTranscriptionProvider
   );
   const meetingProcessDetection = useSettingsStore((state) => state.meetingProcessDetection);
+  const meetingDetectionIgnoredApps = useSettingsStore(
+    (state) => state.meetingDetectionIgnoredApps
+  );
+  const setMeetingDetectionIgnoredApps = useSettingsStore(
+    (state) => state.setMeetingDetectionIgnoredApps
+  );
   const voiceAgentKey = useSettingsStore((s) => s.voiceAgentKey);
   const setVoiceAgentKey = useSettingsStore((s) => s.setVoiceAgentKey);
   const translationKey = useSettingsStore((s) => s.translationKey);
@@ -1010,6 +1022,7 @@ export default function SettingsPage({
 
   const [currentVersion, setCurrentVersion] = useState<string>("");
   const [isRemovingModels, setIsRemovingModels] = useState(false);
+  const [retiredLocalModels, setRetiredLocalModels] = useState<Array<{ name: string }>>([]);
   const [cachePathHint, setCachePathHint] = useState(
     typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent)
       ? "%USERPROFILE%\\.cache\\openwhispr"
@@ -1404,6 +1417,37 @@ export default function SettingsPage({
     });
   };
 
+  const refreshRetiredLocalModels = useCallback(async () => {
+    setRetiredLocalModels(
+      (await window.electronAPI?.listRetiredLocalModels?.(selectedLocalSpeechModelIds())) ?? []
+    );
+  }, []);
+
+  useEffect(() => {
+    void refreshRetiredLocalModels().catch(() => {});
+  }, [refreshRetiredLocalModels]);
+
+  const handleRemoveRetiredModels = useCallback(() => {
+    showConfirmDialog({
+      title: t("settingsPage.developer.retiredModels.confirmTitle"),
+      description: t("settingsPage.developer.retiredModels.confirmDescription"),
+      confirmText: t("settingsPage.developer.removeModels.confirmText"),
+      variant: "destructive",
+      onConfirm: async () => {
+        const result = await window.electronAPI?.deleteRetiredLocalModels?.(
+          selectedLocalSpeechModelIds()
+        );
+        await refreshRetiredLocalModels();
+        if (!result?.success) {
+          showAlertDialog({
+            title: t("settingsPage.developer.removeModels.failedTitle"),
+            description: t("settingsPage.developer.retiredModels.failedDescription"),
+          });
+        }
+      },
+    });
+  }, [refreshRetiredLocalModels, showConfirmDialog, showAlertDialog, t]);
+
   const handleRemoveModels = useCallback(() => {
     if (isRemovingModels) return;
 
@@ -1434,6 +1478,7 @@ export default function SettingsPage({
           } else {
             // Every local model is gone, so no local selection can still resolve.
             clearMissingLocalModelSelections(() => false);
+            discardPendingLocalSetup();
             window.dispatchEvent(new Event("openwhispr-models-cleared"));
             showAlertDialog({
               title: t("settingsPage.developer.removeModels.successTitle"),
@@ -1736,6 +1781,46 @@ export default function SettingsPage({
                     />
                   </SettingsRow>
                 </SettingsPanelRow>
+                {meetingDetectionIgnoredApps.length > 0 && (
+                  // Dimmed like the toggles above while detection is off, but
+                  // Stop ignoring stays usable so the list can still be tidied.
+                  <SettingsPanelRow
+                    className={notificationsEnabled && notifyMeetingDetection ? "" : "opacity-60"}
+                  >
+                    <p className="text-xs font-medium text-foreground">
+                      {t("settingsPage.general.notifications.ignoredApps")}
+                    </p>
+                    <p className="text-xs text-muted-foreground/80 mt-0.5 leading-relaxed">
+                      {t("settingsPage.general.notifications.ignoredAppsDescription")}
+                    </p>
+                    <ul className="mt-2 space-y-1">
+                      {meetingDetectionIgnoredApps.map((app) => (
+                        <li key={app.id} className="flex items-center justify-between gap-3">
+                          <span
+                            className="min-w-0 truncate text-xs text-foreground"
+                            title={app.name}
+                          >
+                            {app.name}
+                          </span>
+                          <Button
+                            onClick={() =>
+                              setMeetingDetectionIgnoredApps(
+                                meetingDetectionIgnoredApps.filter(
+                                  (ignored) => ignored.id !== app.id
+                                )
+                              )
+                            }
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 text-foreground/70 hover:text-foreground"
+                          >
+                            {t("settingsPage.general.notifications.stopIgnoringApp")}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </SettingsPanelRow>
+                )}
                 <SettingsPanelRow>
                   <SettingsRow
                     label={t("settingsPage.general.notifications.calendarReminders")}
@@ -2651,7 +2736,11 @@ EOF`,
                       </span>
                       <ActivationModeSelector
                         value={activationMode}
-                        onChange={setActivationMode}
+                        // Main may be running a session-only mode; selecting it
+                        // again must not save it over the user's saved mode.
+                        onChange={(mode) => {
+                          if (mode !== activationMode) setActivationMode(mode);
+                        }}
                         pushDisabledReason={pushToTalkUnavailableReason ?? undefined}
                       />
                     </div>
@@ -3027,6 +3116,20 @@ EOF`,
 
               <div className="space-y-4">
                 <SettingsPanel>
+                  {retiredLocalModels.length > 0 && (
+                    <SettingsPanelRow>
+                      <SettingsRow
+                        label={t("settingsPage.developer.retiredModels.label")}
+                        description={t("settingsPage.developer.retiredModels.description", {
+                          models: retiredLocalModels.map(({ name }) => name).join(", "),
+                        })}
+                      >
+                        <Button variant="destructive" size="sm" onClick={handleRemoveRetiredModels}>
+                          {t("settingsPage.developer.retiredModels.remove")}
+                        </Button>
+                      </SettingsRow>
+                    </SettingsPanelRow>
+                  )}
                   <SettingsPanelRow>
                     <SettingsRow
                       label={t("settingsPage.developer.modelCache")}

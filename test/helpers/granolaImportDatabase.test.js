@@ -188,13 +188,13 @@ test("importNotes reuses an existing Imported folder", (t) => {
   db.db.close();
 });
 
-test("getExistingClientNoteIds reports only ids already in the table", (t) => {
+test("getImportedClientNoteIds reports only rows already in the table", (t) => {
   const db = createDb(t);
   if (!db) return;
 
   const rowA = granolaRow("a");
   db.importNotes([rowA]);
-  const existing = db.getExistingClientNoteIds([rowA.clientNoteId, granolaRow("b").clientNoteId]);
+  const existing = db.getImportedClientNoteIds([rowA, granolaRow("b")]);
   assert.deepEqual(existing, [rowA.clientNoteId]);
   db.db.close();
 });

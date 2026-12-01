@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Folder, Plus, Search, X } from "./icons";
-import { defaultFolderDisplayName, folderMatchesQuery } from "./notes/shared";
+import { folderMatchesQuery, folderPathLabel, orderFoldersAsTree } from "./notes/shared";
 import type { MeetingDestinationContext, MeetingError, MeetingFolderRef } from "../types/electron";
-
-const key = (name: string) => `meetingNotification.folders.${name}`;
 import { meetingFolderLabel, meetingLocationLabel } from "./meetingFolderLabel";
 import {
   DropdownMenu,
@@ -12,6 +10,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "./ui/dropdown-menu";
+
+const key = (name: string) => `meetingNotification.folders.${name}`;
 
 interface Props {
   context: MeetingDestinationContext | null;
@@ -49,7 +49,7 @@ export function MeetingNotificationFolderPicker({
   const commitKey = useRef(false);
   const createRequest = useRef<{ key: string; id: string } | null>(null);
   const priorMode = useRef(mode);
-  const folders = useMemo(() => context?.folders ?? [], [context]);
+  const folders = useMemo(() => orderFoldersAsTree(context?.folders ?? []), [context]);
   const selected = context?.selectedDestination ?? context?.defaultDestination;
   const matchingFolders = useMemo(
     () =>
@@ -57,7 +57,9 @@ export function MeetingNotificationFolderPicker({
         (folder) =>
           folderMatchesQuery(folder, t, query.trim()) ||
           (context &&
-            meetingFolderLabel(folder, t).toLowerCase().includes(query.trim().toLowerCase()))
+            meetingFolderLabel(context, folder, t)
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()))
       ),
     [context, folders, query, t]
   );
@@ -154,7 +156,7 @@ export function MeetingNotificationFolderPicker({
   const linkedLocation = linked
     ? meetingLocationLabel(
         linked.folderName &&
-          (linkedFolder ? defaultFolderDisplayName(linkedFolder, t) : linked.folderName),
+          (linkedFolder ? folderPathLabel(linkedFolder, folders, t) : linked.folderName),
         t
       )
     : "";
@@ -323,7 +325,7 @@ export function MeetingNotificationFolderPicker({
                           aria-selected={
                             folder.id === selected?.folderId && folder.space_id === selected.spaceId
                           }
-                          aria-label={meetingFolderLabel(folder, t)}
+                          aria-label={meetingFolderLabel(context, folder, t)}
                           disabled={busy}
                           onClick={() =>
                             onSelect({ folderId: folder.id, spaceId: folder.space_id })
@@ -332,7 +334,7 @@ export function MeetingNotificationFolderPicker({
                           <Folder className="size-3.5 shrink-0" />
                           <span className="min-w-0 flex-1">
                             <span className="meeting-folder-name">
-                              {defaultFolderDisplayName(folder, t)}
+                              {folderPathLabel(folder, folders, t)}
                             </span>
                             <span className="meeting-folder-space">
                               {meetingLocationLabel(null, t)}

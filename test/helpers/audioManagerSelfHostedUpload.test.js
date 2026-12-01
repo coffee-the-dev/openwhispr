@@ -68,7 +68,7 @@ test("self-hosted dictation preserves the original when WAV would exceed the upl
       assert.equal(result.text, "transcribed");
       assert.equal(result.source, "self-hosted");
       assert.equal(request.url, "https://stt.example.com/v1/audio/transcriptions");
-      assert.equal(request.init.headers.Authorization, "Bearer test-key");
+      assert.equal(request.init.headers.authorization, "Bearer test-key");
       assert.equal(request.init.body.get("model"), "whisper-1");
       assert.equal(uploadedPart.type, expectedType);
       assert.equal(uploadedPart.name, expectedType === "audio/wav" ? "audio.wav" : "audio.webm");

@@ -6,6 +6,7 @@ import { useHotkey } from "./hooks/useHotkey";
 import { formatHotkeyListLabel } from "./utils/hotkeys";
 import { useWindowDrag } from "./hooks/useWindowDrag";
 import { useLinuxPillInteractivity } from "./hooks/useLinuxPillInteractivity";
+import { useWindowsPillShape } from "./hooks/useWindowsPillShape";
 import { useAudioRecording } from "./hooks/useAudioRecording";
 import { useAssistantFollowUpThinking, useAssistantPanel } from "./hooks/useAssistantPanel";
 import { useOnboardingAssistantDemo } from "./hooks/useOnboardingAssistantDemo";
@@ -613,11 +614,13 @@ export default function App() {
     hasLiveActivity: pillHasLiveActivity,
   });
 
-  useLinuxPillInteractivity({
+  const pillWindowShape = {
     pillRef: pillPresenceRef,
     captureWindow: isCommandMenuOpen || toastCount > 0 || anyPanelMounted || isDragging,
     pillInteractive: pillIsInteractive && !pillVisuallySuppressed,
-  });
+  };
+  useLinuxPillInteractivity(pillWindowShape);
+  useWindowsPillShape(pillWindowShape);
 
   return (
     <div className="dictation-window">

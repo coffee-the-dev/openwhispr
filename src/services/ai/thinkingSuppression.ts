@@ -1,6 +1,16 @@
 import type { ReasoningConfig } from "../BaseReasoningService";
+import type { InferenceMode } from "../../types/electron";
 import { getLocalModel } from "../../models/ModelRegistry";
 import { suppressThinking, type ThinkingDialect } from "./thinkingSuppressionDialects";
+
+/**
+ * Whether Settings offers "Disable thinking output" for this runtime: a
+ * self-hosted server may honour it for any model, an on-device model only
+ * when it can think on request.
+ */
+export function offersThinkingToggle(mode: InferenceMode, model: string): boolean {
+  return mode === "self-hosted" || !!getLocalModel(model)?.supportsThinking;
+}
 
 export function isThinkingSuppressed(model: string, config: ReasoningConfig): boolean {
   if (config.disableThinking !== true) return false;

@@ -3,6 +3,7 @@ const { NOTE_TEXT_FIELDS, SUMMARY_CLEARED_METADATA } = require("./noteFieldSync"
 const path = require("path");
 const fs = require("fs");
 const { randomUUID } = require("crypto");
+const { isDeepStrictEqual } = require("util");
 const noteUndo = require("./noteUndo");
 const debugLogger = require("./debugLogger");
 const { buildNoteSearchQuery } = require("./noteSearch");
@@ -12,7 +13,12 @@ const { parseEventTime } = require("./calendarAvailability");
 // naive timestamp may predate that and must never outrank created_at when
 // dating a historical row.
 const { hasExplicitTimeZone, parseDbTimestamp, toDbTimestamp } = require("./dbTimestamp");
-const { BUILTIN_ACTIONS, GENERATE_NOTES_KEY, NOTE_ACTION_LIMITS } = require("./builtinActions");
+const {
+  BUILTIN_ACTIONS,
+  GENERATE_NOTES_KEY,
+  LEGACY_DETAILED_NOTES,
+  NOTE_ACTION_LIMITS,
+} = require("./builtinActions");
 const { normalizeSections } = require("./templatePrompts");
 const {
   ANALYTICS_COUNTER_VERSION,
@@ -23,6 +29,7 @@ const {
   localDateKey,
   summarizeAnalyticsDays,
 } = require("./analytics");
+const { EMBEDDING_VERSION } = require("../constants/speakerDetection.json");
 const { app } = require("electron");
 
 // Keeps one oversized trigger from bloating the snippet list and prompt.
@@ -33,6 +40,28 @@ function calendarEventsQuery(where) {
 }
 
 const AVAILABILITY_PROVIDERS = new Set(["apple"]);
+
+const DEFAULT_FOLDER_NAMES = ["Personal", "Meetings", "Videos"];
+
+// A folder's notes, including its subfolders' notes. Binds the folder twice.
+const FOLDER_SUBTREE_NOTE_FILTER = `(folder_id = ?
+  OR folder_id IN (SELECT id FROM folders WHERE parent_folder_id = ?))`;
+
+function reservedSubfolderNameRefusal(name) {
+  return {
+    success: false,
+    code: "reserved_folder_name",
+    error: `Subfolders can't use a default folder's name (${DEFAULT_FOLDER_NAMES.join(", ")})`,
+    reservedName: name,
+  };
+}
+
+// All-day rows pair by local days: plain dates (the end exclusive) or local
+// instants, ending at either the next midnight or the last second of the final day.
+const ALL_DAY_FIRST_DAY = `CASE WHEN length(start_time) = 10 THEN start_time
+  ELSE date(start_time, 'localtime') END`;
+const ALL_DAY_END_DAY = `CASE WHEN length(end_time) = 10 THEN end_time
+  ELSE date(end_time, '+1 second', 'localtime') END`;
 
 // Validates and normalizes the editable fields of a note template or action.
 function resolveActionFields(kind, fields) {
@@ -417,9 +446,7 @@ class DatabaseManager {
         const seedFolder = this.db.prepare(
           "INSERT INTO folders (name, is_default, sort_order) VALUES (?, 1, ?)"
         );
-        seedFolder.run("Personal", 0);
-        seedFolder.run("Meetings", 1);
-        seedFolder.run("Videos", 2);
+        DEFAULT_FOLDER_NAMES.forEach((name, sortOrder) => seedFolder.run(name, sortOrder));
       }
 
       // Backfill folder_id only when the column is first added: on later
@@ -555,23 +582,79 @@ class DatabaseManager {
         "CREATE INDEX IF NOT EXISTS idx_agent_conversations_container ON agent_conversations(space_id, folder_id)"
       );
 
-      const builtinKeys = BUILTIN_ACTIONS.map((action) => action.translationKey);
-      // A built-in's client id is its key. An older build renames built-in keys it
-      // doesn't know (below), so after a downgrade and upgrade the key comes back
-      // from the client id instead of the row being seeded a second time.
-      this.db
-        .prepare(
-          `UPDATE actions SET translation_key = client_id WHERE is_builtin = 1 AND client_id IN (${builtinKeys.map(() => "?").join(", ")}) AND translation_key IS NOT client_id`
-        )
-        .run(...builtinKeys);
+      const builtinKeys = [
+        ...BUILTIN_ACTIONS.map((action) => action.translationKey),
+        LEGACY_DETAILED_NOTES.translationKey,
+      ];
+      this.db.transaction(() => {
+        // Older builds rename unfamiliar keys. Recover even the retired key
+        // before the unknown-key fallback can turn it into a second AI Summary.
+        this.db
+          .prepare(
+            `UPDATE actions SET translation_key = client_id WHERE is_builtin = 1 AND client_id IN (${builtinKeys.map(() => "?").join(", ")}) AND translation_key IS NOT client_id`
+          )
+          .run(...builtinKeys);
 
-      // Pre-2026 installs carry one built-in row under an older key: rename it to
-      // Generate Notes so the loop below recognizes and upgrades it.
-      this.db
-        .prepare(
-          `UPDATE actions SET translation_key = ? WHERE is_builtin = 1 AND (translation_key IS NULL OR translation_key NOT IN (${builtinKeys.map(() => "?").join(", ")}))`
-        )
-        .run(GENERATE_NOTES_KEY, ...builtinKeys);
+        const hasStockContent = (row, action) => {
+          if (row.sections === null) return action.previousPrompts.includes(row.prompt);
+          if (row.prompt !== action.prompt) return false;
+          try {
+            return isDeepStrictEqual(JSON.parse(row.sections), action.sections);
+          } catch {
+            // Unrecognized data may be a customization; keep it.
+            return false;
+          }
+        };
+        // A customized AI Summary isn't the detailed template, so Detailed Notes stays.
+        const summaryRow = this.db
+          .prepare(
+            "SELECT prompt, sections FROM actions WHERE is_builtin = 1 AND translation_key = ?"
+          )
+          .get(GENERATE_NOTES_KEY);
+        const summaryIsStock =
+          !summaryRow ||
+          hasStockContent(
+            summaryRow,
+            BUILTIN_ACTIONS.find((action) => action.translationKey === GENERATE_NOTES_KEY)
+          );
+
+        const legacyRows = this.db
+          .prepare("SELECT * FROM actions WHERE is_builtin = 1 AND translation_key = ?")
+          .all(LEGACY_DETAILED_NOTES.translationKey);
+        const deleteLegacy = this.db.prepare("DELETE FROM actions WHERE id = ?");
+        const settleLegacy = this.db.prepare(
+          "UPDATE OR IGNORE actions SET client_id = COALESCE(client_id, ?), sort_order = ?, prompt = ?, sections = ? WHERE id = ?"
+        );
+        for (const row of legacyRows) {
+          const stockContent = hasStockContent(row, LEGACY_DETAILED_NOTES);
+          if (
+            summaryIsStock &&
+            stockContent &&
+            row.name === LEGACY_DETAILED_NOTES.name &&
+            row.description === LEGACY_DETAILED_NOTES.description &&
+            row.icon === LEGACY_DETAILED_NOTES.icon
+          ) {
+            deleteLegacy.run(row.id);
+          } else {
+            // A previous flat default still moves to sections, keeping the user's name.
+            const upgradesPrompt = stockContent && row.sections === null;
+            settleLegacy.run(
+              LEGACY_DETAILED_NOTES.translationKey,
+              LEGACY_DETAILED_NOTES.sortOrder,
+              upgradesPrompt ? LEGACY_DETAILED_NOTES.prompt : row.prompt,
+              upgradesPrompt ? JSON.stringify(LEGACY_DETAILED_NOTES.sections) : row.sections,
+              row.id
+            );
+          }
+        }
+
+        // Pre-2026 installs carry the default under an older key.
+        this.db
+          .prepare(
+            `UPDATE actions SET translation_key = ? WHERE is_builtin = 1 AND (translation_key IS NULL OR translation_key NOT IN (${builtinKeys.map(() => "?").join(", ")}))`
+          )
+          .run(GENERATE_NOTES_KEY, ...builtinKeys);
+      })();
 
       // Built-ins: insert any that are missing, and roll a new default out to rows
       // that are still a previous flat default (never a user edit). A built-in's
@@ -761,6 +844,7 @@ class DatabaseManager {
           display_name TEXT NOT NULL,
           email TEXT,
           embedding BLOB NOT NULL,
+          embedding_version INTEGER,
           sample_count INTEGER DEFAULT 1,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -784,10 +868,23 @@ class DatabaseManager {
           note_id INTEGER NOT NULL,
           speaker_id TEXT NOT NULL,
           embedding BLOB NOT NULL,
+          embedding_version INTEGER,
           PRIMARY KEY (note_id, speaker_id),
           FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
         )
       `);
+
+      // Speaker-embedding schema version. Rows written before this column existed
+      // predate the current embedding model, so they live in an incompatible space;
+      // leaving the column NULL marks them stale so matching skips them until the
+      // speaker is re-enrolled (see EMBEDDING_VERSION).
+      for (const table of ["speaker_profiles", "note_speaker_embeddings"]) {
+        try {
+          this.db.exec(`ALTER TABLE ${table} ADD COLUMN embedding_version INTEGER`);
+        } catch (err) {
+          if (!err.message.includes("duplicate column")) throw err;
+        }
+      }
 
       // Journal left by the removed cloud folder delete; the user_version 3
       // and 4 migrations clear it.
@@ -1058,7 +1155,8 @@ class DatabaseManager {
       }
 
       // Rebuild folders to drop the table-level UNIQUE(name); per-space name
-      // uniqueness is enforced by idx_folders_space_name below.
+      // uniqueness is enforced by idx_folders_space_legacy_name and
+      // idx_folders_space_account_name below.
       // better-sqlite3 enables foreign_keys by default, so DROP TABLE folders
       // would fail while notes.folder_id rows reference it; the pragma is a
       // no-op inside a transaction, so toggle it around the rebuild.
@@ -1102,10 +1200,6 @@ class DatabaseManager {
           if (foreignKeysWereOn) this.db.pragma("foreign_keys = ON");
         }
       }
-      this.db.exec(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_space_name ON folders(space_id, name) WHERE deleted_at IS NULL"
-      );
-
       const privateSpace = this.db.prepare("SELECT id FROM spaces WHERE kind = 'private'").get();
       this.db
         .prepare("UPDATE folders SET space_id = ? WHERE space_id IS NULL")
@@ -1134,6 +1228,9 @@ class DatabaseManager {
       }
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_notes_account_id ON notes(account_id)");
       this.db.exec("CREATE INDEX IF NOT EXISTS idx_folders_account_id ON folders(account_id)");
+      // Builds before per-account folders kept names unique per space alone,
+      // which fails once two accounts' default folders share a space; never
+      // re-create it, or launch fails on such a database.
       this.db.exec("DROP INDEX IF EXISTS idx_folders_space_name");
       this.db.exec(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_space_legacy_name ON folders(space_id, name) WHERE deleted_at IS NULL AND account_id IS NULL"
@@ -1141,6 +1238,17 @@ class DatabaseManager {
       this.db.exec(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_space_account_name ON folders(space_id, account_id, name) WHERE deleted_at IS NULL AND account_id IS NOT NULL"
       );
+
+      // One level of subfolders: a subfolder's parent is always a top-level
+      // folder in the same space.
+      try {
+        this.db.exec(
+          "ALTER TABLE folders ADD COLUMN parent_folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL"
+        );
+      } catch (err) {
+        if (!err.message.includes("duplicate column")) throw err;
+      }
+      this.db.exec("CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_folder_id)");
 
       // Legacy team-space membership; the user_version 3 and 4 migrations clear it.
       this.db.exec(`
@@ -1976,7 +2084,8 @@ class DatabaseManager {
     sourceFile = null,
     audioDuration = null,
     folderId = null,
-    spaceId = null
+    spaceId = null,
+    transcript = null
   ) {
     try {
       if (!this.db) {
@@ -1998,7 +2107,7 @@ class DatabaseManager {
       }
       const clientNoteId = randomUUID();
       const stmt = this.db.prepare(
-        "INSERT INTO notes (title, content, note_type, source_file, audio_duration_seconds, folder_id, space_id, client_note_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO notes (title, content, note_type, source_file, audio_duration_seconds, folder_id, space_id, client_note_id, transcript) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
       );
       const result = stmt.run(
         title,
@@ -2008,7 +2117,8 @@ class DatabaseManager {
         audioDuration,
         folderId,
         spaceId,
-        clientNoteId
+        clientNoteId,
+        transcript
       );
 
       const fetchStmt = this.db.prepare("SELECT * FROM notes WHERE id = ?");
@@ -2036,7 +2146,9 @@ class DatabaseManager {
       let folderId = null;
       try {
         const existing = this.db
-          .prepare("SELECT id FROM folders WHERE name = ? AND space_id = ?")
+          .prepare(
+            "SELECT id FROM folders WHERE name = ? AND space_id = ? AND parent_folder_id IS NULL"
+          )
           .get(folderName, spaceId);
         folderId = existing?.id ?? this.createFolder(folderName, spaceId)?.folder?.id ?? null;
       } catch (folderError) {
@@ -2055,6 +2167,11 @@ class DatabaseManager {
         ON CONFLICT(client_note_id) DO NOTHING
       `);
 
+      const importedSources = this._storedNoteValues(
+        "source_file",
+        rows.map((row) => row.sourceFile).filter(Boolean)
+      );
+
       let imported = 0;
       let skipped = 0;
       const noteIds = [];
@@ -2062,6 +2179,10 @@ class DatabaseManager {
       this.db.transaction(() => {
         for (const row of rows) {
           try {
+            if (row.sourceFile && importedSources.has(row.sourceFile)) {
+              skipped++;
+              continue;
+            }
             const result = insert.run(
               row.clientNoteId,
               row.title,
@@ -2078,6 +2199,7 @@ class DatabaseManager {
             if (result.changes === 1) {
               imported++;
               noteIds.push(Number(result.lastInsertRowid));
+              if (row.sourceFile) importedSources.add(row.sourceFile);
             } else {
               skipped++;
             }
@@ -2091,6 +2213,47 @@ class DatabaseManager {
       return { success: true, imported, skipped, folderId, noteIds, errors };
     } catch (error) {
       debugLogger.error("Error importing notes", { error: error.message }, "notes");
+      throw error;
+    }
+  }
+
+  // The values of a notes column already stored, among the ones given.
+  _storedNoteValues(column, values) {
+    const stored = new Set();
+    for (let i = 0; i < values.length; i += 500) {
+      const chunk = values.slice(i, i + 500);
+      const placeholders = chunk.map(() => "?").join(",");
+      for (const value of this.db
+        .prepare(`SELECT ${column} FROM notes WHERE ${column} IN (${placeholders})`)
+        .pluck()
+        .all(...chunk)) {
+        stored.add(value);
+      }
+    }
+    return stored;
+  }
+
+  // The import rows importNotes would skip: their client id or their source
+  // key is already stored. Answers their client ids.
+  getImportedClientNoteIds(rows) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      const clientIds = this._storedNoteValues(
+        "client_note_id",
+        rows.map((row) => row.clientNoteId)
+      );
+      const sources = this._storedNoteValues(
+        "source_file",
+        rows.map((row) => row.sourceFile).filter(Boolean)
+      );
+      return rows
+        .filter(
+          (row) =>
+            clientIds.has(row.clientNoteId) || (row.sourceFile && sources.has(row.sourceFile))
+        )
+        .map((row) => row.clientNoteId);
+    } catch (error) {
+      debugLogger.error("Error checking imported notes", { error: error.message }, "notes");
       throw error;
     }
   }
@@ -2170,25 +2333,6 @@ class DatabaseManager {
     })();
     this._emitNoteChange({ type: "upsert", noteId: id });
     return { note: this.getNote(id), created };
-  }
-
-  getExistingClientNoteIds(clientNoteIds) {
-    try {
-      if (!this.db) throw new Error("Database not initialized");
-      const existing = [];
-      for (let i = 0; i < clientNoteIds.length; i += 500) {
-        const chunk = clientNoteIds.slice(i, i + 500);
-        const placeholders = chunk.map(() => "?").join(",");
-        const found = this.db
-          .prepare(`SELECT client_note_id FROM notes WHERE client_note_id IN (${placeholders})`)
-          .all(...chunk);
-        existing.push(...found.map((row) => row.client_note_id));
-      }
-      return existing;
-    } catch (error) {
-      debugLogger.error("Error checking client note ids", { error: error.message }, "notes");
-      throw error;
-    }
   }
 
   getNote(id) {
@@ -2271,8 +2415,8 @@ class DatabaseManager {
         params.push(spaceId);
       }
       if (folderId != null) {
-        conditions.push("folder_id = ?");
-        params.push(folderId);
+        conditions.push(FOLDER_SUBTREE_NOTE_FILTER);
+        params.push(folderId, folderId);
       }
       const where = conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
       return this.db
@@ -2392,7 +2536,7 @@ class DatabaseManager {
     }
   }
 
-  createFolder(name, spaceId = null) {
+  createFolder(name, spaceId = null, parentFolderId = null) {
     try {
       if (!this.db) throw new Error("Database not initialized");
       const trimmed = (name || "").trim();
@@ -2401,17 +2545,24 @@ class DatabaseManager {
       if (!this.getSpace(spaceId)) {
         return { success: false, error: "Space not found" };
       }
+      if (parentFolderId != null) {
+        const parentError = this._folderParentError(null, parentFolderId, spaceId);
+        if (parentError) return { success: false, error: parentError };
+        if (DEFAULT_FOLDER_NAMES.includes(trimmed)) return reservedSubfolderNameRefusal(trimmed);
+      }
       const existing = this.db
-        .prepare("SELECT id FROM folders WHERE name = ? AND space_id = ?")
+        .prepare("SELECT name, parent_folder_id FROM folders WHERE name = ? AND space_id = ?")
         .get(trimmed, spaceId);
-      if (existing) return { success: false, error: "A folder with that name already exists" };
+      if (existing) return this._folderNameTaken(existing);
       const maxOrder = this.db
         .prepare("SELECT MAX(sort_order) as max_order FROM folders WHERE space_id = ?")
         .get(spaceId);
       const sortOrder = (maxOrder?.max_order ?? 0) + 1;
       const result = this.db
-        .prepare("INSERT INTO folders (name, sort_order, space_id) VALUES (?, ?, ?)")
-        .run(trimmed, sortOrder, spaceId);
+        .prepare(
+          "INSERT INTO folders (name, sort_order, space_id, parent_folder_id) VALUES (?, ?, ?, ?)"
+        )
+        .run(trimmed, sortOrder, spaceId, parentFolderId);
       const folder = this.db
         .prepare("SELECT * FROM folders WHERE id = ?")
         .get(result.lastInsertRowid);
@@ -2422,29 +2573,105 @@ class DatabaseManager {
     }
   }
 
+  // Names are unique per space across both levels, so the clash can sit somewhere
+  // the user isn't looking; the UI says where.
+  _folderNameTaken(existing) {
+    return {
+      success: false,
+      error: "A folder with that name already exists",
+      takenName: existing.name,
+      takenInFolderId: existing.parent_folder_id,
+    };
+  }
+
+  // Subfolders go one level deep: the parent is a top-level folder in the same
+  // space, and the folder being nested is neither a default nor a parent.
+  _folderParentError(folder, parentFolderId, spaceId) {
+    const parent = this._getFolder(parentFolderId);
+    if (!parent || parent.space_id !== spaceId || parent.id === folder?.id) {
+      return "Parent folder not found";
+    }
+    if (parent.parent_folder_id != null) return "Subfolders cannot contain folders";
+    if (!folder) return null;
+    if (folder.is_default) return "Cannot nest default folders";
+    return this.getSubfolders(folder.id).length
+      ? "Folders that contain subfolders cannot be nested"
+      : null;
+  }
+
+  getSubfolders(folderId) {
+    return this.db
+      .prepare(
+        "SELECT * FROM folders WHERE parent_folder_id = ? ORDER BY sort_order ASC, created_at ASC"
+      )
+      .all(folderId);
+  }
+
+  // A subfolder moved alone becomes top level (parentFolderId null).
+  setFolderParent(id, parentFolderId) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      const folder = this._getFolder(id);
+      if (!folder) return { success: false, error: "Folder not found" };
+      if (parentFolderId != null) {
+        const parentError = this._folderParentError(folder, parentFolderId, folder.space_id);
+        if (parentError) return { success: false, error: parentError };
+        if (DEFAULT_FOLDER_NAMES.includes(folder.name)) {
+          return reservedSubfolderNameRefusal(folder.name);
+        }
+      }
+      if (folder.parent_folder_id === parentFolderId) return { success: true, folder };
+      this.db
+        .prepare(
+          "UPDATE folders SET parent_folder_id = ?, updated_at = datetime('now') WHERE id = ?"
+        )
+        .run(parentFolderId, id);
+      return {
+        success: true,
+        folder: this.db.prepare("SELECT * FROM folders WHERE id = ?").get(id),
+      };
+    } catch (error) {
+      debugLogger.error("Error setting folder parent", { error: error.message }, "notes");
+      throw error;
+    }
+  }
+
   deleteFolder(id) {
     try {
       if (!this.db) throw new Error("Database not initialized");
       const folder = this._getFolder(id);
       if (!folder) return { success: false, error: "Folder not found" };
       if (folder.is_default) return { success: false, error: "Cannot delete default folders" };
+      // A folder takes its subfolders, and everything in them, along.
+      const folders = [...this.getSubfolders(id), folder];
       const childNotes = "SELECT id FROM notes WHERE folder_id = ?";
-      const childRows = this.db
-        .prepare("SELECT id, client_note_id FROM notes WHERE folder_id = ?")
-        .all(id);
-      const noteIds = childRows.map((row) => row.id);
+      const childRows = [];
       this.db.transaction(() => {
-        this._deleteConversationsWhere(`note_id IN (${childNotes})`, [id]);
-        this._deleteSpeakerRowsForNotes(childNotes, id);
-        this.db.prepare("DELETE FROM notes WHERE folder_id = ?").run(id);
-        this._deleteConversationsWhere("folder_id = ?", [id]);
-        this.db.prepare("DELETE FROM folders WHERE id = ?").run(id);
+        for (const target of folders) {
+          childRows.push(
+            ...this.db
+              .prepare("SELECT id, client_note_id FROM notes WHERE folder_id = ?")
+              .all(target.id)
+          );
+          this._deleteConversationsWhere(`note_id IN (${childNotes})`, [target.id]);
+          this._deleteSpeakerRowsForNotes(childNotes, target.id);
+          this.db.prepare("DELETE FROM notes WHERE folder_id = ?").run(target.id);
+          this._deleteConversationsWhere("folder_id = ?", [target.id]);
+          this.db.prepare("DELETE FROM folders WHERE id = ?").run(target.id);
+        }
       })();
       for (const row of childRows) {
         this._emitNoteChange({ type: "delete", noteId: row.id, clientNoteId: row.client_note_id });
       }
-      this._emitNoteChange({ type: "folder-vacated", name: folder.name });
-      return { success: true, id, noteIds, name: folder.name };
+      for (const target of folders)
+        this._emitNoteChange({ type: "folder-vacated", name: target.name });
+      return {
+        success: true,
+        id,
+        folderIds: folders.map((target) => target.id),
+        noteIds: childRows.map((row) => row.id),
+        name: folder.name,
+      };
     } catch (error) {
       debugLogger.error("Error deleting folder", { error: error.message }, "notes");
       throw error;
@@ -2459,10 +2686,15 @@ class DatabaseManager {
       if (folder.is_default) return { success: false, error: "Cannot rename default folders" };
       const trimmed = (name || "").trim();
       if (!trimmed) return { success: false, error: "Folder name is required" };
+      if (folder.parent_folder_id != null && DEFAULT_FOLDER_NAMES.includes(trimmed)) {
+        return reservedSubfolderNameRefusal(trimmed);
+      }
       const existing = this.db
-        .prepare("SELECT id FROM folders WHERE name = ? AND space_id = ? AND id != ?")
+        .prepare(
+          "SELECT name, parent_folder_id FROM folders WHERE name = ? AND space_id = ? AND id != ?"
+        )
         .get(trimmed, folder.space_id, id);
-      if (existing) return { success: false, error: "A folder with that name already exists" };
+      if (existing) return this._folderNameTaken(existing);
       this.db
         .prepare("UPDATE folders SET name = ?, updated_at = datetime('now') WHERE id = ?")
         .run(trimmed, id);
@@ -2918,7 +3150,7 @@ class DatabaseManager {
         .get(id);
       if (!conversation) return null;
       const messages = this.db
-        .prepare("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY created_at ASC")
+        .prepare("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY id ASC")
         .all(id);
       return { ...conversation, messages };
     } catch (error) {
@@ -2992,7 +3224,7 @@ class DatabaseManager {
     try {
       if (!this.db) throw new Error("Database not initialized");
       return this.db
-        .prepare("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY created_at ASC")
+        .prepare("SELECT * FROM agent_messages WHERE conversation_id = ? ORDER BY id ASC")
         .all(conversationId);
     } catch (error) {
       debugLogger.error("Error getting agent messages", { error: error.message }, "database");
@@ -3064,8 +3296,9 @@ class DatabaseManager {
         params.push(spaceId);
       }
       if (folderId != null) {
-        scopeFilter += " AND n.folder_id = ?";
-        params.push(folderId);
+        scopeFilter += ` AND (n.folder_id = ? OR n.folder_id IN (
+          SELECT id FROM folders WHERE parent_folder_id = ?))`;
+        params.push(folderId, folderId);
       }
       params.push(limit);
       return this.db
@@ -3086,19 +3319,62 @@ class DatabaseManager {
     }
   }
 
-  getUpcomingEvents(windowMinutes = 1440) {
+  // includeAllDay adds all-day events from today up to the day the window
+  // ends in, not that day itself: the assistant's calendar tool ends each
+  // window at a local midnight, rounded up to whole minutes (reminders and the
+  // meeting list skip all-day events).
+  getUpcomingEvents(windowMinutes = 1440, { includeAllDay = false } = {}) {
     try {
       if (!this.db) throw new Error("Database not initialized");
+      const timed =
+        "((datetime(start_time) > datetime('now') AND datetime(start_time) <= datetime('now', '+' || ? || ' minutes')) OR (datetime(start_time) <= datetime('now') AND datetime(end_time) > datetime('now'))) AND is_all_day = 0";
+      const allDay = `is_all_day = 1 AND ${ALL_DAY_FIRST_DAY} < date('now', '+' || ? || ' minutes', 'localtime') AND ${ALL_DAY_END_DAY} > date('now', 'localtime')`;
       return this.db
         .prepare(
           calendarEventsQuery(
-            "((datetime(start_time) > datetime('now') AND datetime(start_time) <= datetime('now', '+' || ? || ' minutes')) OR (datetime(start_time) <= datetime('now') AND datetime(end_time) > datetime('now'))) AND is_all_day = 0 AND status IN ('confirmed', 'tentative')"
+            `(${includeAllDay ? `(${timed}) OR (${allDay})` : timed}) AND status IN ('confirmed', 'tentative')`
           )
         )
-        .all(windowMinutes)
+        .all(...(includeAllDay ? [windowMinutes, windowMinutes] : [windowMinutes]))
         .filter((event) => event.self_response_status !== "declined");
     } catch (error) {
       debugLogger.error("Error getting upcoming events", { error: error.message }, "calendar");
+      throw error;
+    }
+  }
+
+  // The stored events on the user's selected calendars that a note can link
+  // to (not cancelled or declined), with its calendar's colour for the picker.
+  // `endsAfter` (ISO) leaves out old rows kept only because a note links them,
+  // which would otherwise grow with every linked note.
+  getLinkableCalendarEvents({ endsAfter = null } = {}) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      const colors = new Map(
+        this.db
+          .prepare("SELECT id, color FROM apple_calendars")
+          .all()
+          .map((row) => [row.id, row.color])
+      );
+      return this.db
+        .prepare(
+          calendarEventsQuery(
+            `status IN ('confirmed', 'tentative') AND ${SELECTED_CALENDAR_EVENT_FILTER}
+             AND (? IS NULL OR datetime(end_time) > datetime(?))`
+          )
+        )
+        .all(endsAfter, endsAfter)
+        .filter((event) => event.self_response_status !== "declined")
+        .map((event) => {
+          const color = colors.get(event.calendar_id);
+          return { ...event, calendar_color: /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : null };
+        });
+    } catch (error) {
+      debugLogger.error(
+        "Error getting linkable calendar events",
+        { error: error.message },
+        "calendar"
+      );
       throw error;
     }
   }
@@ -3158,6 +3434,8 @@ class DatabaseManager {
 
   // Join & transcribe resumes this note: the newest one linked to the event.
   getOwnNoteByCalendarEventId(eventId, { throwOnError = false } = {}) {
+    // An unlinked note may store "", which must never match.
+    if (!eventId) return null;
     try {
       if (!this.db) throw new Error("Database not initialized");
       return (
@@ -3425,11 +3703,13 @@ class DatabaseManager {
       return this.db
         .prepare(
           `SELECT c.id, c.title, c.created_at, c.updated_at, c.archived_at,
+            c.note_id, n.title AS note_title, n.deleted_at AS note_deleted_at,
             COUNT(m.id) AS message_count,
-            (SELECT content FROM agent_messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message,
-            (SELECT role FROM agent_messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message_role
+            (SELECT content FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message,
+            (SELECT role FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message_role
           FROM agent_conversations c
           LEFT JOIN agent_messages m ON m.conversation_id = c.id
+          LEFT JOIN notes n ON n.id = c.note_id
           ${archiveFilter}
           GROUP BY c.id
           ORDER BY c.updated_at DESC
@@ -3453,12 +3733,14 @@ class DatabaseManager {
       return this.db
         .prepare(
           `SELECT DISTINCT c.id, c.title, c.created_at, c.updated_at, c.archived_at,
+            c.note_id, n.title AS note_title, n.deleted_at AS note_deleted_at,
             COUNT(m.id) AS message_count,
-            (SELECT content FROM agent_messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message,
-            (SELECT role FROM agent_messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS last_message_role
+            (SELECT content FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message,
+            (SELECT role FROM agent_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_message_role
           FROM agent_conversations c
           LEFT JOIN agent_messages m ON m.conversation_id = c.id
           LEFT JOIN agent_messages ms ON ms.conversation_id = c.id
+          LEFT JOIN notes n ON n.id = c.note_id
           WHERE c.archived_at IS NULL
             AND c.space_id IS NULL AND c.folder_id IS NULL
             AND (c.title LIKE ? OR ms.content LIKE ?)
@@ -3518,43 +3800,77 @@ class DatabaseManager {
     return this.db.prepare("SELECT * FROM speaker_profiles WHERE lower(email) = ?").get(normalized);
   }
 
+  _findSpeakerProfile(name, email, profileId) {
+    return (
+      (profileId &&
+        this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId)) ||
+      this._findProfileByEmail(email) ||
+      this.db.prepare("SELECT * FROM speaker_profiles WHERE display_name = ?").get(name) ||
+      null
+    );
+  }
+
+  // A label with no voice to learn from (the note predates the current
+  // embeddings, or was never diarized) can't create a profile, which needs an
+  // embedding. It still links the one the person has and gives it the email.
+  linkSpeakerProfile(name, email, profileId = null) {
+    try {
+      if (!this.db) throw new Error("Database not initialized");
+      const existing = this._findSpeakerProfile(name, email, profileId);
+      const normalizedEmail = this._normalizeEmail(email);
+      if (
+        !existing ||
+        !normalizedEmail ||
+        normalizedEmail === this._normalizeEmail(existing.email)
+      ) {
+        return existing;
+      }
+      return this.attachEmailToProfile(existing.id, normalizedEmail);
+    } catch (error) {
+      debugLogger.error("Error linking speaker profile", { error: error.message }, "database");
+      throw error;
+    }
+  }
+
   upsertSpeakerProfile(name, email, embeddingBuffer, profileId = null) {
     try {
       if (!this.db) throw new Error("Database not initialized");
       const normalizedEmail = this._normalizeEmail(email);
-      let existing = profileId
-        ? this.db.prepare("SELECT * FROM speaker_profiles WHERE id = ?").get(profileId)
-        : null;
-      if (!existing && normalizedEmail) {
-        existing = this._findProfileByEmail(normalizedEmail);
-      }
-      if (!existing) {
-        existing = this.db
-          .prepare("SELECT * FROM speaker_profiles WHERE display_name = ?")
-          .get(name);
-      }
+      const existing = this._findSpeakerProfile(name, normalizedEmail, profileId);
       if (existing) {
-        const stored = new Float32Array(
-          existing.embedding.buffer,
-          existing.embedding.byteOffset,
-          existing.embedding.byteLength / 4
-        );
         const incoming = new Float32Array(
           embeddingBuffer.buffer,
           embeddingBuffer.byteOffset,
           embeddingBuffer.byteLength / 4
         );
-        const updated = new Float32Array(stored.length);
-        for (let i = 0; i < stored.length; i++) {
-          updated[i] = 0.3 * incoming[i] + 0.7 * stored[i];
+        // A stored embedding from an older feature-extraction version lives in an
+        // incompatible space, so blending it with a current one is meaningless.
+        // Re-enroll by replacing it outright and restarting the running average.
+        const staleSpace = existing.embedding_version !== EMBEDDING_VERSION;
+        let updatedBuf;
+        let sampleCountExpr;
+        if (staleSpace) {
+          updatedBuf = Buffer.from(incoming.buffer, incoming.byteOffset, incoming.byteLength);
+          sampleCountExpr = "1";
+        } else {
+          const stored = new Float32Array(
+            existing.embedding.buffer,
+            existing.embedding.byteOffset,
+            existing.embedding.byteLength / 4
+          );
+          const updated = new Float32Array(stored.length);
+          for (let i = 0; i < stored.length; i++) {
+            updated[i] = 0.3 * incoming[i] + 0.7 * stored[i];
+          }
+          updatedBuf = Buffer.from(updated.buffer);
+          sampleCountExpr = "sample_count + 1";
         }
-        const updatedBuf = Buffer.from(updated.buffer);
         const finalEmail = normalizedEmail || existing.email || null;
         this.db
           .prepare(
-            "UPDATE speaker_profiles SET display_name = ?, email = ?, embedding = ?, sample_count = sample_count + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            `UPDATE speaker_profiles SET display_name = ?, email = ?, embedding = ?, embedding_version = ?, sample_count = ${sampleCountExpr}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
           )
-          .run(name, finalEmail, updatedBuf, existing.id);
+          .run(name, finalEmail, updatedBuf, EMBEDDING_VERSION, existing.id);
         const resolved = this.db
           .prepare("SELECT * FROM speaker_profiles WHERE id = ?")
           .get(existing.id);
@@ -3569,8 +3885,10 @@ class DatabaseManager {
         return resolved;
       }
       const result = this.db
-        .prepare("INSERT INTO speaker_profiles (display_name, email, embedding) VALUES (?, ?, ?)")
-        .run(name, normalizedEmail, embeddingBuffer);
+        .prepare(
+          "INSERT INTO speaker_profiles (display_name, email, embedding, embedding_version) VALUES (?, ?, ?, ?)"
+        )
+        .run(name, normalizedEmail, embeddingBuffer, EMBEDDING_VERSION);
       return this.db
         .prepare("SELECT * FROM speaker_profiles WHERE id = ?")
         .get(result.lastInsertRowid);
@@ -3623,22 +3941,43 @@ class DatabaseManager {
     const winner = (a.sample_count || 0) >= (b.sample_count || 0) ? a : b;
     const loser = winner === a ? b : a;
 
-    const winnerEmb = new Float32Array(
-      winner.embedding.buffer,
-      winner.embedding.byteOffset,
-      winner.embedding.byteLength / 4
-    );
-    const loserEmb = new Float32Array(
-      loser.embedding.buffer,
-      loser.embedding.byteOffset,
-      loser.embedding.byteLength / 4
-    );
+    const toF32 = (p) =>
+      new Float32Array(p.embedding.buffer, p.embedding.byteOffset, p.embedding.byteLength / 4);
+    const f32ToBuf = (v) => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+
     const wSamples = winner.sample_count || 1;
     const lSamples = loser.sample_count || 1;
     const total = wSamples + lSamples;
-    const blended = new Float32Array(winnerEmb.length);
-    for (let i = 0; i < winnerEmb.length; i++) {
-      blended[i] = (winnerEmb[i] * wSamples + loserEmb[i] * lSamples) / total;
+
+    const winnerCurrent = winner.embedding_version === EMBEDDING_VERSION;
+    const loserCurrent = loser.embedding_version === EMBEDDING_VERSION;
+
+    // Identity (name/email/mappings) always merges; the embedding must never be
+    // blended across feature-extraction versions, so only combine same-space
+    // vectors and otherwise keep whichever one is current.
+    let finalEmbeddingBuf;
+    let finalVersion;
+    let finalSampleCount;
+    if (winnerCurrent && loserCurrent) {
+      const winnerEmb = toF32(winner);
+      const loserEmb = toF32(loser);
+      const blended = new Float32Array(winnerEmb.length);
+      for (let i = 0; i < winnerEmb.length; i++) {
+        blended[i] = (winnerEmb[i] * wSamples + loserEmb[i] * lSamples) / total;
+      }
+      finalEmbeddingBuf = Buffer.from(blended.buffer);
+      finalVersion = EMBEDDING_VERSION;
+      finalSampleCount = total;
+    } else if (winnerCurrent || loserCurrent) {
+      const keep = winnerCurrent ? winner : loser;
+      finalEmbeddingBuf = f32ToBuf(toF32(keep));
+      finalVersion = EMBEDDING_VERSION;
+      finalSampleCount = keep.sample_count || 1;
+    } else {
+      // Both stale: keep a valid blob but leave it marked stale for re-enrollment.
+      finalEmbeddingBuf = f32ToBuf(toF32(winner));
+      finalVersion = winner.embedding_version ?? null;
+      finalSampleCount = total;
     }
 
     const finalEmail = winner.email || loser.email || null;
@@ -3650,9 +3989,9 @@ class DatabaseManager {
     const tx = this.db.transaction(() => {
       this.db
         .prepare(
-          "UPDATE speaker_profiles SET display_name = ?, email = ?, embedding = ?, sample_count = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+          "UPDATE speaker_profiles SET display_name = ?, email = ?, embedding = ?, embedding_version = ?, sample_count = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
         )
-        .run(finalName, finalEmail, Buffer.from(blended.buffer), total, winner.id);
+        .run(finalName, finalEmail, finalEmbeddingBuf, finalVersion, finalSampleCount, winner.id);
       this.db
         .prepare(
           "UPDATE speaker_mappings SET profile_id = ?, display_name = ? WHERE profile_id = ?"
@@ -3669,11 +4008,16 @@ class DatabaseManager {
   getSpeakerProfiles(includeEmbedding = false) {
     try {
       if (!this.db) throw new Error("Database not initialized");
+      // Embeddings are only returned for auto-matching, so restrict them to the
+      // current feature-extraction version. Stale-space embeddings would produce
+      // meaningless cosine scores; the profile survives (name/email) and is matched
+      // again once re-enrolled. The name-only listing keeps every profile.
       const query = includeEmbedding
-        ? "SELECT * FROM speaker_profiles"
+        ? "SELECT * FROM speaker_profiles WHERE embedding_version = ?"
         : `SELECT id, display_name, email, sample_count, created_at, updated_at
            FROM speaker_profiles`;
-      return this.db.prepare(query).all();
+      const stmt = this.db.prepare(query);
+      return includeEmbedding ? stmt.all(EMBEDDING_VERSION) : stmt.all();
     } catch (error) {
       debugLogger.error("Error getting speaker profiles", { error: error.message }, "database");
       throw error;
@@ -3697,6 +4041,19 @@ class DatabaseManager {
     }
   }
 
+  remapSpeakers(noteId, changes) {
+    // Live and offline clusters share ids. Remove all old keys before writing
+    // destinations so swaps and longer cycles survive reconciliation.
+    this.db.transaction(() => {
+      for (const { previousId, speakerId } of changes) {
+        if (previousId !== speakerId) this.removeSpeakerMapping(noteId, previousId);
+      }
+      for (const { speakerId, profileId, displayName } of changes) {
+        this.setSpeakerMapping(noteId, speakerId, profileId, displayName);
+      }
+    })();
+  }
+
   getSpeakerMappings(noteId) {
     try {
       if (!this.db) throw new Error("Database not initialized");
@@ -3714,10 +4071,10 @@ class DatabaseManager {
       if (!this.getNote(noteId)) return { success: false, error: "Note not found" };
       const transaction = this.db.transaction((entries) => {
         const stmt = this.db.prepare(
-          "INSERT OR REPLACE INTO note_speaker_embeddings (note_id, speaker_id, embedding) VALUES (?, ?, ?)"
+          "INSERT OR REPLACE INTO note_speaker_embeddings (note_id, speaker_id, embedding, embedding_version) VALUES (?, ?, ?, ?)"
         );
         for (const [speakerId, buffer] of entries) {
-          stmt.run(noteId, speakerId, buffer);
+          stmt.run(noteId, speakerId, buffer, EMBEDDING_VERSION);
         }
       });
       transaction(Object.entries(embeddings));
@@ -3736,7 +4093,13 @@ class DatabaseManager {
     try {
       if (!this.db) throw new Error("Database not initialized");
       if (!this.getNote(noteId)) return [];
-      return this.db.prepare("SELECT * FROM note_speaker_embeddings WHERE note_id = ?").all(noteId);
+      // Only expose embeddings from the current feature-extraction version; older
+      // ones live in an incompatible space and must not seed profiles or matches.
+      return this.db
+        .prepare(
+          "SELECT * FROM note_speaker_embeddings WHERE note_id = ? AND embedding_version = ?"
+        )
+        .all(noteId, EMBEDDING_VERSION);
     } catch (error) {
       debugLogger.error(
         "Error getting note speaker embeddings",

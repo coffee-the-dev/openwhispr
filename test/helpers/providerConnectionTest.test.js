@@ -500,3 +500,49 @@ test("a model list whose body never arrives is no verdict, not a missing model",
   );
   assert.equal(unreadable.errorCode, "modelNotFound", "a list that can't be read offers nothing");
 });
+
+test("a speech server check sends its custom headers and refuses redirects", async () => {
+  const headers = [{ name: "X-API-Key", value: "dictation-key" }];
+  const request = resolveProviderRequest({
+    baseUrl: "https://stt.lan/v1",
+    scope: "transcription",
+    apiKey: "secret",
+    headers,
+  });
+  assert.equal(request.headers["x-api-key"], "dictation-key");
+  assert.equal(request.headers.authorization, "Bearer secret");
+  assert.equal(request.redirect, "error");
+
+  const plain = resolveProviderRequest({ baseUrl: "https://stt.lan/v1", scope: "transcription" });
+  assert.equal(plain.redirect, "follow");
+  const other = resolveProviderRequest({
+    baseUrl: "https://llm.lan/v1",
+    scope: "dictationCleanup",
+    headers,
+  });
+  assert.equal(other.headers["x-api-key"], undefined);
+});
+
+test("a refused redirect is named, and an invalid header is not sent", async () => {
+  const refused = await testProviderConnection(
+    {
+      baseUrl: "https://stt.lan/v1",
+      scope: "transcription",
+      headers: [{ name: "X-API-Key", value: "k" }],
+    },
+    async () => {
+      throw new TypeError("fetch failed", { cause: new Error("unexpected redirect") });
+    }
+  );
+  assert.equal(refused.errorCode, "redirected");
+
+  const invalid = await testProviderConnection(
+    {
+      baseUrl: "https://stt.lan/v1",
+      scope: "transcription",
+      headers: [{ name: "X-API-Key: abc", value: "" }],
+    },
+    async () => assert.fail("nothing may be sent")
+  );
+  assert.equal(invalid.errorCode, "invalidHeaders");
+});

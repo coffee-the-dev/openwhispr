@@ -232,3 +232,45 @@ test("notes another computer exported are imported, kept current, and stay delet
   writeForeignExport(exportDir, { ...foreign, updated_at: "2099-02-01 00:00:00" }, "Research");
   assert.equal(sync.importFromFiles().created.length, 1);
 });
+
+test("a transcript-only upload exports no blank note file and still imports from its transcript", (t) => {
+  const env = setup(t);
+  if (!env) return;
+  const { db, sync, exportDir } = env;
+  const personalDir = path.join(exportDir, "Personal");
+  const transcript = JSON.stringify([{ speaker: "speaker_0", timestamp: 3, text: "Hello there." }]);
+
+  const { note } = db.saveNote("Call audio", "", "upload", "call.mp3", 60, null, null, transcript);
+  sync.flush();
+  const stem = format.buildFileStem(note);
+  const noteFile = format.noteFileName(stem);
+  const transcriptFile = format.transcriptFileName(stem);
+  const files = read(personalDir);
+  assert.deepEqual(Object.keys(files), [transcriptFile], "no blank <title>.md");
+  assert.match(files[transcriptFile], /transcript_only: true/);
+  assert.doesNotMatch(files[transcriptFile], /\nsummary:|Related:/);
+  assert.equal(sync.getNotePath(note.id), path.join(personalDir, transcriptFile));
+
+  // Another computer's copy of the same file, as a note this database lacks.
+  const foreign = files[transcriptFile]
+    .replace(/openwhispr_id: \d+/, "openwhispr_id: 900")
+    .replace(/openwhispr_uid: \S+/, "openwhispr_uid: laptop-upload")
+    .replace(/openwhispr_updated: \S+/, "openwhispr_updated: 2099-01-01T00:00:00Z");
+  fs.writeFileSync(path.join(personalDir, "Laptop call (transcript).md"), foreign);
+  assert.equal(sync.importFromFiles().created.length, 1);
+  const imported = db.getNoteByClientNoteId("laptop-upload");
+  assert.equal(imported.content, "");
+  assert.equal(JSON.parse(imported.transcript)[0].text, "Hello there.");
+  assert.equal(sync.importFromFiles().created.length, 0);
+  assert.equal(sync.importFromFiles().updated.length, 0, "a second scan finds nothing to change");
+
+  // Typing notes into the upload brings the note file; clearing them removes it again.
+  db.updateNote(note.id, { content: "my notes" });
+  sync.flush();
+  assert.ok(read(personalDir)[noteFile]);
+  assert.doesNotMatch(read(personalDir)[transcriptFile], /transcript_only/);
+  db.updateNote(note.id, { content: "" });
+  sync.flush();
+  assert.equal(read(personalDir)[noteFile], undefined);
+  assert.match(read(personalDir)[transcriptFile], /transcript_only: true/);
+});

@@ -8,7 +8,7 @@ const { createRendererServer, installBrowserGlobals } = require("../lib/renderer
 // id, so leaving a recording note and coming back remounts this control. While
 // the elapsed seconds were counted interval ticks, that restarted the timer at
 // 00:00; deriving them from the session's start timestamp does not.
-async function renderRecordControl(t, { elapsedMs, isRecording = true }) {
+async function renderRecordControl(t, { elapsedMs, isRecording = true, ...props }) {
   installBrowserGlobals(t);
   // The store's stamp is resolved when the component reads it, not when this
   // harness is built: standing up the renderer server takes seconds, and a
@@ -41,6 +41,7 @@ async function renderRecordControl(t, { elapsedMs, isRecording = true }) {
       isProcessing: false,
       onStart: () => {},
       onStop: () => {},
+      ...props,
     })
   );
 }

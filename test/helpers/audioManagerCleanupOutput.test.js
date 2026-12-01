@@ -59,4 +59,74 @@ test("invalid completed local cleanup keeps raw text", async (t) => {
     await manager.saveTranscription(result, RAW);
     assert.deepEqual(saved, { text: RAW, rawText: RAW });
   });
+
+  await t.test(
+    "script-instructed cleanup keeps its script unless the other script remains",
+    async () => {
+      const manager = createManager();
+      delete manager.getEffectiveSttLanguage;
+      delete manager.finalizeChineseScript;
+      // Counts full conversions, the ones raw text gets.
+      let conversions = 0;
+      const finalize = manager.finalizeChineseScript.bind(manager);
+      manager.finalizeChineseScript = (text, settings, options) => {
+        if (!options?.afterCleanup) conversions++;
+        return finalize(text, settings, options);
+      };
+      const raw = "這是繁體中文軟體";
+      const clean = "这是为什么？";
+      useSettingsStore.setState({
+        preferredLanguage: "auto",
+        chineseScriptPreference: "simplified",
+        customPrompts: { cleanup: "" },
+      });
+      let prompt;
+      window.electronAPI.processLocalReasoning = async (_input, _model, _name, config) => {
+        prompt = config.systemPrompt;
+        return { success: true, text: clean };
+      };
+      assert.equal(await manager.processTranscription(clean, "local"), clean);
+      assert.equal(conversions, 0);
+      assert.match(prompt, /Simplified characters/);
+      assert.doesNotMatch(prompt, /Maintain consistent language/);
+
+      // A model that echoes the Traditional transcript is converted like raw text.
+      window.electronAPI.processLocalReasoning = async () => ({ success: true, text: raw });
+      assert.equal(await manager.processTranscription(raw, "local"), "这是繁体中文软件");
+
+      // Explicit zh-TW: a reply that leaks Simplified characters is corrected.
+      useSettingsStore.setState({ preferredLanguage: "zh-TW" });
+      window.electronAPI.processLocalReasoning = async () => ({
+        success: true,
+        text: "這是简体字和软件",
+      });
+      assert.equal(
+        await manager.processTranscription("這是简体字和软件", "local"),
+        "這是簡體字和軟體"
+      );
+      window.electronAPI.processLocalReasoning = async () => ({ success: true, text: "軟件" });
+      assert.equal(await manager.processTranscription("軟件", "local"), "軟件");
+
+      // A translation recording cleans up in its source language, and a cleanup reply
+      // the translation left unchanged keeps its script.
+      useSettingsStore.setState({
+        preferredLanguage: "en",
+        useDictationTranslation: true,
+        translationSourceLanguage: "auto",
+        translationTargetLanguage: "en",
+        translationMode: "local",
+        translationModel: "test-model",
+      });
+      manager.translationRequested = true;
+      const prompts = [];
+      window.electronAPI.processLocalReasoning = async (_input, _model, _name, config) => {
+        prompts.push(config.systemPrompt);
+        return { success: true, text: clean };
+      };
+      assert.equal(await manager.processTranscription(raw, "local"), clean);
+      assert.equal(prompts.length, 2);
+      assert.match(prompts[0], /Simplified characters/);
+      assert.equal(conversions, 0);
+    }
+  );
 });

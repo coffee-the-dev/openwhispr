@@ -8,9 +8,11 @@ const {
 } = require("./meetingNotificationDestination");
 const { openExternalUrl } = require("./externalUrlOpener");
 const { getMeetingJoinUrl } = require("./meetingJoinUrl");
+const { tagEventAttendeesJson } = require("./eventAttendees");
 const createMeetingAutoEndController = require("./meetingAutoEndController");
 const { createMeetingAudioActivityMonitor } = require("./meetingAudioActivityMonitor");
 const { broadcastToWindows } = require("./windowBroadcast");
+const { isIgnorableCaptureApp } = require("./meetingCaptureApps");
 
 const IMMINENT_THRESHOLD_MS = 5 * 60 * 1000;
 const AUTO_END_TICK_MS = 1000;
@@ -59,6 +61,7 @@ class MeetingDetectionEngine {
     this.preferences = { processDetection: false, audioDetection: false };
     this._userRecording = false;
     this._meetingModeActive = false;
+    this._meetingNoteSession = null;
     this._notificationQueue = [];
     this._postRecordingCooldown = null;
     this._recordingSession = null;
@@ -232,6 +235,7 @@ class MeetingDetectionEngine {
       eligible: true,
       reliable: externalMicState.reliable,
       externalMicActive: externalMicState.externalMicActive,
+      micMuted: this._recordingSession.micMuted,
       ...this._audioActivityMonitor.getState(),
     });
     this._autoEndActive = true;
@@ -247,9 +251,14 @@ class MeetingDetectionEngine {
   }) {
     if (this._recordingSession) this._deactivateAutoEnd();
 
+    // Recording from a note-only session takes the meeting back over, so Stop
+    // releases it the way it does after an automatic start.
+    if (this._meetingNoteSession?.noteOnly) this._meetingModeActive = true;
+    this._clearMeetingNoteSession();
     this._recordingSession = {
       sessionId,
       autoEndEligible: autoEndEligible === true,
+      micMuted: false,
       ownerWebContents,
       systemAudioAvailable: systemAudioAvailable === true,
       // Lets a second manual start surface this recording instead of opening a
@@ -288,6 +297,27 @@ class MeetingDetectionEngine {
 
     this._syncMeetingProcessDetector();
     this._syncAudioActivityDetector();
+    return true;
+  }
+
+  setRecordingMicMuted(sessionId, muted, ownerWebContents) {
+    const session = this._recordingSession;
+    if (
+      !session ||
+      session.sessionId !== sessionId ||
+      (ownerWebContents && session.ownerWebContents !== ownerWebContents)
+    ) {
+      return false;
+    }
+    session.micMuted = muted === true;
+    if (this._autoEndActive) {
+      this._autoEndController.handleMicMuteChanged({ sessionId, micMuted: session.micMuted });
+    }
+    debugLogger.debug(
+      "Recording mic mute changed",
+      { sessionId, muted: session.micMuted },
+      "meeting"
+    );
     return true;
   }
 
@@ -351,6 +381,11 @@ class MeetingDetectionEngine {
       return;
     }
 
+    if (this._belongsToMeetingNote(source, key)) {
+      debugLogger.info("Suppressing detection — its note is open", { detectionId }, "meeting");
+      return;
+    }
+
     if (this._meetingModeActive) {
       debugLogger.info(
         "Suppressing detection — meeting mode already active",
@@ -401,13 +436,13 @@ class MeetingDetectionEngine {
   _showPrompt(detectionId, source, key, data) {
     const calendarEvent = data?.event ?? this._findCalendarEvent();
     const event = calendarEvent ?? placeholderEvent("__detected__");
+    const joinUrl = source === "calendar" ? getMeetingJoinUrl(calendarEvent) : null;
 
     let variant = "detected";
     if (calendarEvent) {
       const started = new Date(calendarEvent.start_time).getTime() <= Date.now();
       variant = started ? "underway" : "starting";
     }
-    const joinUrl = source === "calendar" ? getMeetingJoinUrl(calendarEvent) : null;
 
     debugLogger.info(
       "Showing notification",
@@ -426,6 +461,13 @@ class MeetingDetectionEngine {
       detection.event = event;
     }
 
+    // The apps the card may offer to ignore: none when a calendar event says
+    // this is a meeting, or when any of them is a browser or calling app.
+    const ignorableApps =
+      variant === "detected" && data?.apps?.length && data.apps.every(isIgnorableCaptureApp)
+        ? data.apps
+        : null;
+
     this.windowManager.showMeetingNotification({
       detectionId,
       source,
@@ -433,15 +475,20 @@ class MeetingDetectionEngine {
       event,
       variant,
       joinUrl,
+      ...(ignorableApps ? { apps: ignorableApps } : {}),
     });
   }
 
   handleNotificationResponse(detectionId, action, options = {}, owner) {
-    if (!["start", "join", "dismiss"].includes(action))
+    if (!["start", "join", "dismiss", "ignore"].includes(action))
       return Promise.resolve({ success: false, code: "INVALID_REQUEST" });
     if (owner.responsePromise) return owner.responsePromise;
-    if (action === "dismiss") {
-      this._dismiss();
+    if (action === "dismiss" || action === "ignore") {
+      // Ignoring the app that raised the prompt is not a decline, so it starts
+      // no mic cooldown: its captures stop counting, and a real meeting must
+      // still prompt.
+      if (action === "dismiss") this._dismiss();
+      else this.audioActivityDetector.releasePrompt();
       this.activeDetections.delete(detectionId);
       this.windowManager.dismissMeetingNotification({ notifyEngine: false });
       return Promise.resolve({ success: true, value: null });
@@ -465,15 +512,19 @@ class MeetingDetectionEngine {
     return owner.responsePromise;
   }
 
+  // Once per card: a Join retried after a failed start must not reopen the call.
+  openNotificationJoinUrl(owner) {
+    if (owner.joinDispatched) return;
+    owner.joinDispatched = true;
+    const joinUrl = getMeetingJoinUrl(owner.detection.event);
+    if (joinUrl)
+      void openExternalUrl(joinUrl).catch((error) =>
+        debugLogger.error("Failed to open meeting link", { error: error.message }, "meeting")
+      );
+  }
+
   async _startNotification(owner, action, options) {
-    if (action === "join" && !owner.joinDispatched) {
-      owner.joinDispatched = true;
-      const joinUrl = getMeetingJoinUrl(owner.detection.event);
-      if (joinUrl)
-        void openExternalUrl(joinUrl).catch((error) =>
-          debugLogger.error("Failed to open meeting link", { error: error.message }, "meeting")
-        );
-    }
+    if (action === "join") this.openNotificationJoinUrl(owner);
     const db = this.databaseManager;
     const context = () =>
       meetingDestinationContext(db, owner, this.windowManager.meetingRecentDestinations);
@@ -506,7 +557,7 @@ class MeetingDetectionEngine {
         folderId: folder.id,
         spaceId: folder.space_id,
         eventId,
-        participants: calendarEvent?.attendees,
+        participants: tagEventAttendeesJson(calendarEvent?.attendees, eventId),
       });
       note = result.note;
       owner.committedNoteId = note.id;
@@ -520,15 +571,17 @@ class MeetingDetectionEngine {
     this._meetingModeActive = true;
     // Join leaves the meeting it just opened in front: an open panel updates
     // behind it instead of covering the call.
+    const noteSessionId = this._beginMeetingNoteSession(eventId ? owner.detection.event : null, {
+      acceptedMicPrompt: owner.detection.source === "audio",
+    });
     const navigation = await this.windowManager.queueMeetingNoteNavigation(
-      { ...owner.authorizedNote, navigationId: randomUUID() },
+      { ...owner.authorizedNote, navigationId: randomUUID(), noteSessionId },
       { owner, activate: action !== "join" }
     );
     if (!navigation.success) {
-      this._meetingModeActive = false;
+      this.abandonMeetingNote(noteSessionId);
       return navigation;
     }
-    this.audioActivityDetector.resetPrompt();
     this.activeDetections.delete(owner.prompt.detectionId);
     this.windowManager.dismissMeetingNotification({ notifyEngine: false });
     return { success: true, value: null };
@@ -558,12 +611,8 @@ class MeetingDetectionEngine {
     const noteResult = this.databaseManager.saveNote(event.summary, "", "meeting");
     const meetingsFolder = this.databaseManager.getMeetingsFolder();
 
-    if (!noteResult?.note?.id || !meetingsFolder?.id) {
-      debugLogger.error(
-        "Manual meeting failed — missing note or folder",
-        { noteId: noteResult?.note?.id, folderId: meetingsFolder?.id },
-        "meeting"
-      );
+    if (!noteResult?.note?.id) {
+      debugLogger.error("Manual meeting failed — missing note", {}, "meeting");
       this._meetingModeActive = false;
       return;
     }
@@ -573,78 +622,53 @@ class MeetingDetectionEngine {
     await this.windowManager.queueMeetingNoteNavigation(
       {
         noteId: noteResult.note.id,
-        folderId: meetingsFolder.id,
+        noteSessionId: this._beginMeetingNoteSession(null),
+        spaceId: noteResult.note.space_id,
+        // Without a Meetings folder the note sits at the space root.
+        folderId: meetingsFolder?.id ?? null,
         event,
         trigger: "hotkey",
+        startSource: options?.startSource,
       },
       options
     );
-  }
-
-  /** Navigates to the user's own note already linked to a calendar event, if any. */
-  async _resumeExistingEventNote(event, trigger, options) {
-    const existingNote = this.databaseManager.getOwnNoteByCalendarEventId(event.id);
-    if (!existingNote?.id) return false;
-    debugLogger.info(
-      "Reusing existing note for calendar meeting",
-      { eventId: event.id, noteId: existingNote.id, trigger },
-      "meeting"
-    );
-    await this.windowManager.queueMeetingNoteNavigation(
-      {
-        noteId: existingNote.id,
-        folderId: existingNote.folder_id ?? this.databaseManager.getMeetingsFolder()?.id,
-        event,
-        trigger,
-      },
-      options
-    );
-    return true;
   }
 
   async joinCalendarMeeting(eventId, trigger = "calendar-join", options) {
-    this._meetingModeActive = true;
-    debugLogger.info("Joining calendar meeting", { eventId, trigger }, "meeting");
-
-    const calEvent = this.databaseManager.getCalendarEventById(eventId);
-    if (!calEvent) {
+    const event = this.databaseManager.getCalendarEventById(eventId);
+    if (!event) {
       debugLogger.error("Calendar event not found", { eventId }, "meeting");
-      this._meetingModeActive = false;
       return;
     }
 
-    // Joining the same event twice resumes its note instead of creating a duplicate.
-    if (await this._resumeExistingEventNote(calEvent, trigger, options)) {
+    let note = this.databaseManager.getOwnNoteByCalendarEventId(event.id);
+    let folderId = note?.folder_id ?? null;
+    if (!note?.id) {
+      note = this.databaseManager.saveNote(event.summary || "New note", "", "meeting")?.note;
+      if (!note?.id) {
+        debugLogger.error("Join calendar meeting failed — missing note", { eventId }, "meeting");
+        return;
+      }
+      folderId = this.databaseManager.getMeetingsFolder()?.id ?? null;
+      const updates = { calendar_event_id: event.id };
+      if (event.attendees) updates.participants = tagEventAttendeesJson(event.attendees, event.id);
+      const result = this.databaseManager.updateNote(note.id, updates);
+      broadcastToWindows("note-added", result?.note || note);
+    }
+    const destination = { noteId: note.id, spaceId: note.space_id, folderId };
+    if (options?.notesOnly) {
+      await this.windowManager.queueNoteNavigation(destination, options);
       return;
     }
 
-    const noteResult = this.databaseManager.saveNote(calEvent.summary || "New note", "", "meeting");
-    const meetingsFolder = this.databaseManager.getMeetingsFolder();
-
-    if (!noteResult?.note?.id || !meetingsFolder?.id) {
-      debugLogger.error(
-        "Join calendar meeting failed — missing note or folder",
-        { noteId: noteResult?.note?.id, folderId: meetingsFolder?.id },
-        "meeting"
-      );
-      this._meetingModeActive = false;
-      return;
-    }
-
-    const updates = { calendar_event_id: calEvent.id };
-    if (calEvent.attendees) {
-      updates.participants = calEvent.attendees;
-    }
-    const updateResult = this.databaseManager.updateNote(noteResult.note.id, updates);
-
-    broadcastToWindows("note-added", updateResult?.note || noteResult.note);
-
+    this._meetingModeActive = true;
     await this.windowManager.queueMeetingNoteNavigation(
       {
-        noteId: noteResult.note.id,
-        folderId: meetingsFolder.id,
-        event: calEvent,
+        ...destination,
+        noteSessionId: this._beginMeetingNoteSession(event),
+        event,
         trigger,
+        startSource: options?.startSource,
       },
       options
     );
@@ -688,6 +712,13 @@ class MeetingDetectionEngine {
       return;
     }
 
+    // A card closing on its own can flush mid-dictation or mid-cooldown; the
+    // cooldown that follows the recording flushes the queue instead.
+    if (this._userRecording || this._postRecordingCooldown) {
+      debugLogger.info("Holding queued notifications — user is recording", {}, "meeting");
+      return;
+    }
+
     // A dictation's post-recording cooldown can flush while a meeting recording
     // is still live; hold the queue for the flush that follows the recording.
     if (this._recordingSession) {
@@ -701,8 +732,16 @@ class MeetingDetectionEngine {
       "meeting"
     );
 
-    const [best, ...discarded] = this._notificationQueue;
+    const queued = this._notificationQueue;
     this._notificationQueue = [];
+    // Queued before its note opened, so the check on arrival couldn't catch it.
+    const pending = queued.filter(({ source, key }) => {
+      const belongs = this._belongsToMeetingNote(source, key);
+      if (belongs) this.activeDetections.delete(`${source}:${key}`);
+      return !belongs;
+    });
+    if (pending.length === 0) return;
+    const [best, ...discarded] = pending;
     // This flush coalesces the batch into one prompt. Entries it discards must
     // not keep suppressing future microphone detections after that prompt ends.
     for (const { source, key, data } of discarded) {
@@ -718,12 +757,77 @@ class MeetingDetectionEngine {
     this.audioActivityDetector.dismiss();
   }
 
-  setMeetingModeActive(active) {
+  _beginMeetingNoteSession(event, { acceptedMicPrompt = false } = {}) {
+    this._clearMeetingNoteSession();
+    const id = randomUUID();
+    const endsAt = Date.parse(event?.end_time);
+    this._meetingNoteSession = {
+      id,
+      eventId: event?.id ?? null,
+      endsAt,
+      // Joining an event turns the mic on next. Only a mic prompt means that call is
+      // already here: the detector's own prompted state can belong to an earlier call.
+      awaitingMic: Number.isFinite(endsAt) && !acceptedMicPrompt,
+      noteOnly: false,
+    };
+    return id;
+  }
+
+  _clearMeetingNoteSession() {
+    this._meetingNoteSession = null;
+  }
+
+  // Until the event ends, its own reminder and the call it starts are not new
+  // meetings. Anything else still prompts.
+  _belongsToMeetingNote(source, key) {
+    const session = this._meetingNoteSession;
+    if (!session || !(this._now() < session.endsAt)) return false;
+    if (source === "calendar") return key === session.eventId;
+    if (!session.awaitingMic) return false;
+    session.awaitingMic = false;
+    return true;
+  }
+
+  // No capture follows, so prompts resume now: a note left open, or hidden in
+  // the tray, must not silence later meetings. The detector keeps its prompt
+  // identity, so the accepted call does not prompt again.
+  markMeetingNoteOnly(id) {
+    const session = this._meetingNoteSession;
+    if (!session || session.id !== id || this._recordingSession || session.noteOnly) return;
+    session.noteOnly = true;
+    this._meetingModeActive = false;
+    debugLogger.info("Meeting note opened without recording", {}, "meeting");
+  }
+
+  closeMeetingNote(id, { resetAudioPrompt = true } = {}) {
+    if (!this._meetingNoteSession || this._meetingNoteSession.id !== id) return;
+    const noteOnly = this._meetingNoteSession.noteOnly;
+    this._clearMeetingNoteSession();
+    if (noteOnly || this._recordingSession) return;
+    this.setMeetingModeActive(false, { resetAudioPrompt });
+    this._flushNotificationQueue();
+  }
+
+  // The note never opened, so the mic was never ours: the call it was opened for
+  // keeps its prompt identity and doesn't prompt again.
+  abandonMeetingNote(id) {
+    this.closeMeetingNote(id, { resetAudioPrompt: false });
+  }
+
+  closeCurrentMeetingNote() {
+    const id = this._meetingNoteSession?.id;
+    // A queued navigation replays into the next document, which takes the session over.
+    if (this.windowManager.isMeetingNoteNavigationPending?.(id)) return;
+    this.closeMeetingNote(id);
+  }
+
+  setMeetingModeActive(active, { resetAudioPrompt = true } = {}) {
     this._meetingModeActive = active;
     debugLogger.info("Meeting mode active state changed", { active }, "meeting");
     if (!active) {
+      this._clearMeetingNoteSession();
       // Own mic usage during meeting mode sets hasPrompted=true; reset so future detections work
-      this.audioActivityDetector.resetPrompt();
+      if (resetAudioPrompt) this.audioActivityDetector.resetPrompt();
     }
   }
 
@@ -731,12 +835,14 @@ class MeetingDetectionEngine {
     this._userRecording = active;
     this.audioActivityDetector.setUserRecording(active);
 
-    if (active) {
-      if (this._postRecordingCooldown) {
-        clearTimeout(this._postRecordingCooldown);
-        this._postRecordingCooldown = null;
-      }
-    } else {
+    // Dictation reports preparing, processing and idle as not recording, so one
+    // gap between dictations reports it several times; a replaced timer must
+    // not flush during the next one.
+    if (this._postRecordingCooldown) {
+      clearTimeout(this._postRecordingCooldown);
+      this._postRecordingCooldown = null;
+    }
+    if (!active) {
       this._postRecordingCooldown = setTimeout(() => {
         this._postRecordingCooldown = null;
         this._flushNotificationQueue();
@@ -764,6 +870,10 @@ class MeetingDetectionEngine {
     this._syncAudioActivityDetector();
   }
 
+  setIgnoredApps(appIds) {
+    this.audioActivityDetector.setIgnoredApps(appIds);
+  }
+
   start() {
     debugLogger.info("Meeting detection engine started", this.preferences, "meeting");
     this._syncMeetingProcessDetector();
@@ -773,6 +883,7 @@ class MeetingDetectionEngine {
   stop() {
     debugLogger.info("Meeting detection engine stopped", {}, "meeting");
     this._deactivateAutoEnd();
+    this._clearMeetingNoteSession();
     this._recordingSession = null;
     this.meetingProcessDetector.stop();
     this.audioActivityDetector.stop();

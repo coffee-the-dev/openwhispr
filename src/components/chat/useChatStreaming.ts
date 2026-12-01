@@ -11,6 +11,7 @@ import {
   appendDictionarySuffix,
   appendPlainTextResponseSuffix,
   appendScreenContextSuffix,
+  buildMessageContext,
   getAgentSystemPrompt,
 } from "../../config/prompts";
 import type { ToneAppCategory } from "../../config/toneStyle";
@@ -21,7 +22,12 @@ import type { ToolRegistry } from "../../services/tools/ToolRegistry";
 import { createToolExecutionScope, type ToolExecutionScope } from "./toolExecutionScope";
 import { getAgentToolActivityRemainingMs } from "../../helpers/agentToolPresentation";
 import type { Message, AgentState, ChatImageAttachment, ToolCallInfo } from "./types";
-import { toHistoryMessages, withoutEchoedToolTrace, type HistoryMessage } from "./historyMessages";
+import {
+  toHistoryMessages,
+  withoutEchoedToolTrace,
+  type HistoryMessage,
+  type ToolHistory,
+} from "./historyMessages";
 import type { ContainerScope } from "../../types/chat";
 import {
   buildAgentRequestText,
@@ -335,11 +341,14 @@ export function useChatStreaming({
             ? openNoteRef.current(maxTranscriptTokens)
             : { text: openNoteRef.current ?? "", transcriptPreview: false };
         const libraryContext = [noteContextRef.current, ragContext].filter(Boolean).join("\n\n");
+        // Earlier tool use reaches the model as a note on the reply: local and
+        // LAN servers' chat templates may not take tool messages.
+        const toolHistory: ToolHistory = registry === null ? "none" : "text";
         // The user's dictionary rides on every conversation so replies use their
         // jargon — same suffix the dictation prompts carry.
         let systemPrompt = appendDictionarySuffix(
-          getAgentSystemPrompt(registry?.getAll(), libraryContext || undefined, {
-            toolTrace: registry !== null,
+          getAgentSystemPrompt(registry?.getAll(), {
+            ...(toolHistory !== "none" ? { toolHistory } : {}),
             openNote: currentNote.text || undefined,
             openNoteTranscriptPreview: currentNote.transcriptPreview,
             userName: settings.userName,
@@ -351,24 +360,43 @@ export function useChatStreaming({
           settings.uiLanguage
         );
 
-        const history: HistoryMessage[] = toHistoryMessages(allMessages, {
-          includeToolTrace: registry !== null,
-        });
-
+        // A whole-note action asks with its own text in place of the saved
+        // request; swapped before the history is built, so the request always
+        // stays whole however long it is.
         const requestText = options?.requestText;
-        if (requestText) {
-          transformLastUserMessage(history, (message) => ({ ...message, content: requestText }));
-        }
+        const requestIndex = allMessages.map((message) => message.role).lastIndexOf("user");
+        const history: HistoryMessage[] = toHistoryMessages(
+          requestText
+            ? allMessages.map((message, i) =>
+                i === requestIndex ? { ...message, content: requestText } : message
+              )
+            : allMessages,
+          {
+            toolHistory,
+            isOffered: (name) => registry?.get(name) !== undefined,
+          }
+        );
 
+        // A saved user message keeps its selected text, and toHistoryMessages adds it.
         const selectedContext = options?.selectedContext;
-        if (selectedContext) {
+        const lastUserMessage = allMessages.filter((message) => message.role === "user").at(-1);
+        if (selectedContext && !lastUserMessage?.selectedContext) {
           transformLastUserMessage(history, (message) =>
             typeof message.content === "string"
               ? { ...message, content: buildAgentRequestText(message.content, selectedContext) }
               : null
           );
         }
-
+        // The time and the matching notes change with every message, so they
+        // ride on it: the system prompt, tools and earlier turns stay cacheable.
+        transformLastUserMessage(history, (message) =>
+          typeof message.content === "string"
+            ? {
+                ...message,
+                content: `${message.content}\n\n${buildMessageContext(libraryContext || undefined)}`,
+              }
+            : message
+        );
         // A screenshot the resolver kept rides with the command it came with as
         // an image part. A dropped one costs nothing but the image — the command
         // still runs.

@@ -1,3 +1,4 @@
+import { getDownloadErrorMessage } from "../../hooks/useModelDownload";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { ProviderIcon } from "../ui/ProviderIcon";
@@ -23,7 +24,8 @@ import type {
   ParakeetDownloadProgressData,
   WhisperDownloadProgressData,
 } from "../../types/electron";
-import { ellipsisFrame, isTrayInstalling, mergeHydratedDownloads } from "./localDownloadState";
+import { isTrayInstalling, mergeHydratedDownloads } from "./localDownloadState";
+import { AnimatedEllipsis } from "./AnimatedEllipsis";
 import { getPlatform } from "../../utils/platform";
 
 type DownloadKind = "whisper" | "parakeet" | "llm";
@@ -32,6 +34,7 @@ interface ActiveDownload {
   id: string;
   kind: DownloadKind;
   percentage: number;
+  verifying?: boolean;
   installing?: boolean;
   error?: string;
 }
@@ -118,24 +121,6 @@ function CancelGlyph() {
       />
     </svg>
   );
-}
-
-// One frame every 400ms, so a full stop-to-three-dots cycle takes 1.6s.
-const ELLIPSIS_FRAME_MS = 400;
-
-// Installation reports no byte progress, so without this the header sits on a
-// full bar and reads as a stalled download. aria-hidden because the tray is an
-// aria-live region: an announced dot would re-read the whole strip every frame.
-function AnimatedEllipsis() {
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setTick((current) => current + 1), ELLIPSIS_FRAME_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  return <span aria-hidden="true">{ellipsisFrame(tick)}</span>;
 }
 
 export default function BackgroundModelDownloadTray({
@@ -246,9 +231,10 @@ export default function BackgroundModelDownloadTray({
     const applyProgress = (event: {
       kind: DownloadKind;
       id: string;
-      type: "progress" | "installing" | "complete" | "error";
+      type: "progress" | "verifying" | "installing" | "complete" | "error";
       percentage: number | undefined;
       error?: string;
+      code?: string;
     }) => {
       const key = downloadKey(event.kind, event.id);
       const cancelledAt = cancelledKeys.current.get(key);
@@ -279,7 +265,11 @@ export default function BackgroundModelDownloadTray({
             kind: event.kind,
             percentage: clampPercentage(event.percentage),
             installing: event.type === "installing",
-            error: event.type === "error" ? event.error : undefined,
+            verifying: event.type === "verifying",
+            error:
+              event.type === "error"
+                ? getDownloadErrorMessage(t, event.error ?? "", event.code)
+                : undefined,
           },
         };
       });
@@ -295,6 +285,7 @@ export default function BackgroundModelDownloadTray({
         type: data.type,
         percentage: data.percentage,
         error: data.error,
+        code: data.code,
       });
 
     const normalizeLlm = (_event: unknown, data: LocalLLMDownloadProgressEvent) =>
@@ -304,6 +295,7 @@ export default function BackgroundModelDownloadTray({
         type: data.type ?? "progress",
         percentage: data.type === "error" ? 0 : data.progress,
         error: data.type === "error" ? data.error : undefined,
+        code: data.type === "error" ? data.code : undefined,
       });
 
     const disposeWhisper = window.electronAPI?.onWhisperDownloadProgress?.((_event, data) =>
@@ -319,7 +311,7 @@ export default function BackgroundModelDownloadTray({
       disposeParakeet?.();
       disposeLlm?.();
     };
-  }, []);
+  }, [t]);
 
   const cancelDownload = useCallback(async (download: ActiveDownload) => {
     const key = downloadKey(download.kind, download.id);
@@ -452,7 +444,9 @@ export default function BackgroundModelDownloadTray({
               <span className="shrink-0 font-medium tabular-nums text-muted-foreground">
                 {download.installing
                   ? t("onboarding.rehaul.local.installing")
-                  : `${Math.round(download.percentage)}%`}
+                  : download.verifying
+                    ? t("onboarding.rehaul.local.verifying")
+                    : `${Math.round(download.percentage)}%`}
               </span>
             </div>
             {download.error ? (

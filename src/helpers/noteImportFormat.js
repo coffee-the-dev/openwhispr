@@ -191,7 +191,15 @@ function parseNoteBody(body, fields, labels) {
  * Participants exclude speaker names, which the transcript already carries.
  */
 function parseExportedNote(noteText, transcriptText, labels = buildLabels()) {
-  const note = splitFrontmatter(noteText);
+  const transcript = transcriptText == null ? null : splitFrontmatter(transcriptText);
+  // A transcript-only upload has no note file: its transcript file carries the
+  // same frontmatter and no body of notes.
+  const note =
+    noteText == null
+      ? transcript?.fields.transcript_only !== undefined
+        ? { ...transcript, body: "" }
+        : null
+      : splitFrontmatter(noteText);
   const fields = note?.fields;
   const clientNoteId = fields?.openwhispr_uid;
   if (!clientNoteId || fields.summary !== undefined) return null;
@@ -200,7 +208,6 @@ function parseExportedNote(noteText, transcriptText, labels = buildLabels()) {
   const created = parseFileTime(null, fields.created) || updated;
 
   let segments = [];
-  const transcript = transcriptText == null ? null : splitFrontmatter(transcriptText);
   if (transcript && transcript.fields.openwhispr_uid === clientNoteId) {
     segments = parseTranscriptBody(transcript.body, labels);
   }

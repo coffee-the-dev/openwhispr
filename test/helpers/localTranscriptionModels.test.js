@@ -47,3 +47,35 @@ test("a sherpa default is read from PARAKEET_MODEL, and cloud mode yields no def
     false
   );
 });
+
+test("a retired model is listed only while it is on disk", () => {
+  // The bundled catalog retires nothing today, so the catalog this reads is a stand-in.
+  const registryPath = require.resolve("../../src/models/registryData.js");
+  const modulePath = require.resolve("../../src/helpers/localTranscriptionModels.js");
+  const visible = structuredClone(registry);
+  const retired = ["tiny", "small"].map((id) => [id, visible.whisperModels[id]]);
+  for (const [id] of retired) delete visible.whisperModels[id];
+  const saved = require.cache[registryPath];
+  require.cache[registryPath] = {
+    id: registryPath,
+    filename: registryPath,
+    loaded: true,
+    exports: {
+      registryData: visible,
+      listRunnableLocalModels: (section) => [
+        ...Object.entries(visible[section]),
+        ...(section === "whisperModels" ? retired : []),
+      ],
+    },
+  };
+  delete require.cache[modulePath];
+  try {
+    const { listLocalTranscriptionModels: list } = require(modulePath);
+    const ids = list({ ...managers(new Set(["tiny"])), env: {} }).map((m) => m.model);
+    assert.ok(ids.includes("tiny"), "still runs from disk");
+    assert.equal(ids.includes("small"), false, "nothing to run, so not offered");
+  } finally {
+    require.cache[registryPath] = saved;
+    delete require.cache[modulePath];
+  }
+});

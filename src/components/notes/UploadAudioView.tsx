@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useToast } from "../ui/useToast";
 import {
-  Upload,
   FileAudio,
   X,
   AlertCircle,
@@ -19,6 +19,7 @@ import { CARD_SURFACE_CLASS } from "../ui/surfaces";
 import { GRADIENT_CIRCLE } from "../ui/gradientCircle";
 import { Toggle } from "../ui/toggle";
 import EmptyStateCard from "../ui/EmptyStateCard";
+import { DropZone } from "../ui/DropZone";
 import { cn } from "../lib/utils";
 import {
   Select,
@@ -34,9 +35,12 @@ import type { FolderItem } from "../../types/electron";
 import {
   findDefaultFolder,
   findVideosFolder,
+  folderPathLabel,
+  orderFoldersAsTree,
   DOWNLOAD_ERROR_KEYS,
   transcriptionErrorKey,
   MEETINGS_FOLDER_NAME,
+  folderMutationErrorDescription,
 } from "./shared";
 import { getParakeetModelInfo, isSherpaLocalProvider } from "../../models/ModelRegistry";
 import { describeProviderError } from "../../utils/describeProviderError";
@@ -117,6 +121,7 @@ interface UploadAudioViewProps {
 
 export default function UploadAudioView({ onNoteCreated, onOpenSettings }: UploadAudioViewProps) {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [state, setState] = useState<UploadState>("idle");
   const [file, setFile] = useState<{
     name: string;
@@ -130,7 +135,6 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const [diarizationWarning, setDiarizationWarning] = useState(false);
   const [noteId, setNoteId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isDragOver, setIsDragOver] = useState(false);
   const [progress, setProgress] = useState(0);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runIdRef = useRef(0);
@@ -232,6 +236,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   }, []);
 
   const [folders, setFolders] = useState<FolderItem[]>([]);
+  // The Private space whose folders the list shows and new folders go to.
+  const [privateSpaceId, setPrivateSpaceId] = useState<number | null>(null);
   const [selectedFolderId, setSelectedFolderId] = useState<string>("");
   // Batch destination folder, deliberately separate from the single-flow one:
   // handleFolderChange moves the already-saved note when noteId is set.
@@ -286,6 +292,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
         const privateSpace = spaces.find((space) => space.kind === "private");
         const items = (await window.electronAPI.getFolders?.(privateSpace?.id ?? null)) ?? [];
         if (cancelled) return;
+        setPrivateSpaceId(privateSpace?.id ?? null);
         setFolders(items);
         const personal = findDefaultFolder(items);
         if (personal) {
@@ -385,16 +392,10 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
     batch.addFiles(items);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    const files = e.dataTransfer.files;
-    if (!files || files.length === 0) return;
-
+  const handleDroppedFiles = (files: File[]) => {
     const validFiles: Array<{ name: string; path: string; sizeBytes: number }> = [];
     const skippedNames: string[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
+    for (const f of files) {
       if (!isSupportedUploadFile(f.name)) {
         skippedNames.push(f.name);
         continue;
@@ -481,15 +482,16 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
 
     try {
       const diarization = await buildDiarizationSettings();
+      // A Cancel while speaker models download came before the main process had
+      // anything to abort; starting now would transcribe the whole upload anyway.
+      if (runId !== runIdRef.current) return;
       const res: FileTranscriptionResult = await transcribeFileWithSpeakers(
         currentFile.path,
         buildTranscriptionConfig(),
         diarization,
         currentFile.durationSeconds,
         { requestId }
-      ).finally(() => {
-        if (activeRequestIdRef.current === requestId) activeRequestIdRef.current = null;
-      });
+      );
 
       if (runId !== runIdRef.current) return;
 
@@ -552,6 +554,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
         );
       }
       setState("error");
+    } finally {
+      if (activeRequestIdRef.current === requestId) activeRequestIdRef.current = null;
     }
   };
 
@@ -686,7 +690,7 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
   const handleCreateFolder = async () => {
     const trimmed = newFolderName.trim();
     if (!trimmed) return;
-    const res = await window.electronAPI.createFolder(trimmed);
+    const res = await window.electronAPI.createFolder(trimmed, privateSpaceId);
     if (res.success && res.folder) {
       setFolders((prev) => [...prev, res.folder!]);
       const newId = String(res.folder.id);
@@ -694,6 +698,15 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
       if (noteId != null) {
         window.electronAPI.updateNote(noteId, { folder_id: res.folder.id });
       }
+    } else {
+      toast({
+        title: t("notes.folders.couldNotCreate"),
+        description: folderMutationErrorDescription(res, folders, t, {
+          name: trimmed,
+          nested: false,
+        }),
+        variant: "destructive",
+      });
     }
     setNewFolderName("");
     setShowNewFolderDialog(false);
@@ -732,10 +745,8 @@ export default function UploadAudioView({ onNoteCreated, onOpenSettings }: Uploa
             <IdleView
               t={t}
               getActiveModelLabel={getActiveModelLabel}
-              handleDrop={handleDrop}
+              handleDroppedFiles={handleDroppedFiles}
               handleBrowse={handleBrowse}
-              isDragOver={isDragOver}
-              setIsDragOver={setIsDragOver}
               onOpenSettings={onOpenSettings}
             />
 
@@ -1145,29 +1156,18 @@ function NoProviderView({ t, onOpenSettings }: NoProviderViewProps) {
 interface IdleViewProps {
   t: (key: string, options?: Record<string, unknown>) => string;
   getActiveModelLabel: () => string;
-  handleDrop: (e: React.DragEvent) => void;
+  handleDroppedFiles: (files: File[]) => void;
   handleBrowse: () => void;
-  isDragOver: boolean;
-  setIsDragOver: (v: boolean) => void;
   onOpenSettings?: (section: string) => void;
 }
 
 function IdleView({
   t,
   getActiveModelLabel,
-  handleDrop,
+  handleDroppedFiles,
   handleBrowse,
-  isDragOver,
-  setIsDragOver,
   onOpenSettings,
 }: IdleViewProps) {
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      handleBrowse();
-    }
-  };
-
   return (
     <>
       <div className="flex flex-col items-center gap-2 text-center">
@@ -1182,55 +1182,13 @@ function IdleView({
         />
       </div>
 
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label={t("notes.upload.dropOrBrowse")}
-        onDrop={handleDrop}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragOver(true);
-        }}
-        onDragLeave={(e) => {
-          e.preventDefault();
-          setIsDragOver(false);
-        }}
-        onClick={handleBrowse}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          "group mt-6 flex cursor-pointer flex-col items-center rounded-2xl border border-dashed px-6 py-12 text-center",
-          "transition-[background-color,border-color,transform] duration-200",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
-          isDragOver
-            ? "scale-[1.01] border-primary/60 bg-primary/5 dark:bg-primary/10"
-            : "border-border bg-card/50 hover:border-primary/40 hover:bg-primary/5 dark:border-white/15 dark:bg-surface-2/60 dark:hover:bg-primary/10"
-        )}
-        style={isDragOver ? { animation: "drag-pulse 1.5s ease-in-out infinite" } : undefined}
-      >
-        <span
-          className={cn(
-            "flex h-11 w-11 items-center justify-center rounded-xl transition-colors",
-            isDragOver
-              ? "bg-primary/15 text-primary"
-              : "bg-surface-3 text-foreground/70 group-hover:text-primary"
-          )}
-        >
-          <Upload size={20} />
-        </span>
-        <p
-          className={cn(
-            "mt-4 text-[15px] font-medium",
-            isDragOver ? "text-primary" : "text-foreground"
-          )}
-        >
-          {isDragOver ? t("notes.upload.dropToUpload") : t("notes.upload.dropOrBrowse")}
-        </p>
-        {!isDragOver && (
-          <p className="mt-1 max-w-md text-[13px] leading-relaxed text-foreground/60">
-            {t("notes.upload.supportedFormats")}
-          </p>
-        )}
-      </div>
+      <DropZone
+        label={t("notes.upload.dropOrBrowse")}
+        activeLabel={t("notes.upload.dropToUpload")}
+        hint={t("notes.upload.supportedFormats")}
+        onFiles={handleDroppedFiles}
+        onBrowse={handleBrowse}
+      />
     </>
   );
 }
@@ -1362,6 +1320,9 @@ function FolderSelect({
   includeCreateNew,
   className,
 }: FolderSelectProps) {
+  const meetingsFolderId = folders.find(
+    (f) => f.name === MEETINGS_FOLDER_NAME && !!f.is_default
+  )?.id;
   return (
     <div className={cn("flex items-center justify-center gap-2", className)}>
       <FolderOpen size={14} className="shrink-0 text-muted-foreground" />
@@ -1370,8 +1331,9 @@ function FolderSelect({
           <SelectValue placeholder={t("notes.upload.selectFolder")} />
         </SelectTrigger>
         <SelectContent>
-          {folders.map((f) => {
-            const isMeetings = f.name === MEETINGS_FOLDER_NAME && !!f.is_default;
+          {orderFoldersAsTree(folders).map((f) => {
+            // The default Meetings folder takes no uploads yet, and neither do its subfolders.
+            const isMeetings = f.id === meetingsFolderId || f.parent_folder_id === meetingsFolderId;
             return (
               <SelectItem
                 key={f.id}
@@ -1380,7 +1342,7 @@ function FolderSelect({
                 className="text-sm py-1.5 ps-2.5 pe-7 rounded-md"
               >
                 <span className="flex items-center gap-1.5">
-                  <span dir="auto">{f.name}</span>
+                  <span dir="auto">{folderPathLabel(f, folders, t)}</span>
                   {isMeetings && (
                     <span className="text-[9px] uppercase tracking-wider text-foreground/45 font-medium">
                       {t("notes.folders.soon")}

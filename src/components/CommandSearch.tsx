@@ -25,7 +25,8 @@ import {
 } from "./ui/dropdown-menu";
 import type { NoteItem, FolderItem, SpaceItem, TranscriptionItem } from "../types/electron.js";
 import { formatRelativeTime } from "../utils/dateFormatting";
-import { defaultFolderDisplayName, folderMatchesQuery } from "./notes/shared";
+import { parseTranscriptSegments } from "../utils/parseTranscriptSegments";
+import { folderMatchesQuery, folderPathLabel, orderFoldersAsTree } from "./notes/shared";
 
 interface ConversationResult {
   id: number;
@@ -240,11 +241,11 @@ export default function CommandSearch({
     (note: NoteItem) => {
       const space = spaceMap.get(note.space_id);
       const folder = note.folder_id != null ? folderMap.get(note.folder_id) : undefined;
-      const folderLabel = folder ? defaultFolderDisplayName(folder, t) : "";
+      const folderLabel = folder ? folderPathLabel(folder, folders, t) : "";
       if (!space) return folderLabel;
       return folder ? `${spaceLabel(space)} / ${folderLabel}` : spaceLabel(space);
     },
-    [spaceMap, folderMap, spaceLabel, t]
+    [spaceMap, folderMap, folders, spaceLabel, t]
   );
 
   const jumpTargets = useMemo<JumpTarget[]>(() => {
@@ -257,13 +258,14 @@ export default function CommandSearch({
         targets.push({ key: `s:${space.id}`, spaceId: space.id, folderId: null, label, space });
       }
     }
-    for (const folder of folders) {
-      if (folderMatchesQuery(folder, t, q)) {
+    for (const folder of orderFoldersAsTree(folders)) {
+      const label = folderPathLabel(folder, folders, t);
+      if (folderMatchesQuery(folder, t, q) || label.toLowerCase().includes(q)) {
         targets.push({
           key: `f:${folder.id}`,
           spaceId: folder.space_id,
           folderId: folder.id,
-          label: defaultFolderDisplayName(folder, t),
+          label,
           space: spaceMap.get(folder.space_id),
         });
       }
@@ -666,7 +668,16 @@ function NoteRow({
   t: (key: string, opts?: Record<string, unknown>) => string;
   locale?: string;
 }) {
-  const preview = stripMarkdownPreview(note.content).slice(0, 90);
+  // An upload's transcription lives in its transcript, so one without notes previews that.
+  const preview = useMemo(() => {
+    const transcriptOnly = note.note_type === "upload" && !note.content.trim();
+    const text = transcriptOnly
+      ? parseTranscriptSegments(note.transcript || "")
+          .map((segment) => segment.text)
+          .join(" ")
+      : note.content;
+    return stripMarkdownPreview(text).slice(0, 90);
+  }, [note.content, note.note_type, note.transcript]);
   const NoteIcon =
     note.note_type === "meeting" ? Users : note.note_type === "upload" ? Upload : FileText;
   return (

@@ -201,7 +201,10 @@ class MarkdownMirror {
         if (fields?.openwhispr_id && /^\d+$/.test(fields.openwhispr_id)) {
           const uid = fields.openwhispr_uid || null;
           const key = this._ownerKey(Number(fields.openwhispr_id), uid);
-          const kind = fields.summary !== undefined ? "transcript" : "note";
+          const kind =
+            fields.summary !== undefined || fields.transcript_only !== undefined
+              ? "transcript"
+              : "note";
           if (!owned.has(key)) owned.set(key, []);
           owned.get(key).push({ path: filePath, kind, uid, fields });
           continue;
@@ -258,13 +261,16 @@ class MarkdownMirror {
     const notes = [];
     for (const entries of this._index.owned.values()) {
       const note = newest(entries, "note");
-      if (!note?.uid) continue;
       const transcript = newest(entries, "transcript");
+      // A transcript-only upload has no note file; its transcript stands for it.
+      const source =
+        note || (transcript?.fields?.transcript_only !== undefined ? transcript : null);
+      if (!source?.uid) continue;
       notes.push({
-        uid: note.uid,
-        notePath: note.path,
+        uid: source.uid,
+        notePath: note?.path || null,
         transcriptPath: transcript?.path || null,
-        fields: note.fields,
+        fields: source.fields,
       });
     }
     return notes;
@@ -354,9 +360,16 @@ class MarkdownMirror {
       );
       const renderCtx = { ...ctx, folderName, baseTag: this._options.baseTag };
 
-      const notePath = path.join(dirPath, format.noteFileName(stem));
-      this._placeFile(sourceNote, notePath, format.buildNoteMarkdown(note, renderCtx, stem));
-      this._recordOwned(note.id, uid, "note", notePath);
+      if (format.isTranscriptOnly(note)) {
+        if (current.note) {
+          fs.unlinkSync(current.note);
+          this._recordOwned(note.id, uid, "note", null);
+        }
+      } else {
+        const notePath = path.join(dirPath, format.noteFileName(stem));
+        this._placeFile(sourceNote, notePath, format.buildNoteMarkdown(note, renderCtx, stem));
+        this._recordOwned(note.id, uid, "note", notePath);
+      }
 
       if (hasTranscript) {
         const transcriptPath = path.join(dirPath, format.transcriptFileName(stem));
@@ -446,7 +459,8 @@ class MarkdownMirror {
 
   getNotePath(noteId, noteUid = null) {
     if (!this._baseRealPath) return null;
-    const filePath = this._ownedFiles(noteId, noteUid).note;
+    const owned = this._ownedFiles(noteId, noteUid);
+    const filePath = owned.note || owned.transcript;
     return filePath ? this._displayPath(filePath) : null;
   }
 

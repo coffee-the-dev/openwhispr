@@ -26,3 +26,33 @@ test("search keeps existing selections visible and recognizes Hindustani as Hind
     ["en-US", "es", "hi"]
   );
 });
+
+test("Indian languages are selectable with their local model support", async () => {
+  const { getOnboardingLanguageOptions } = await load();
+  for (const [name, code, whisper] of [
+    ["Assamese", "as", true],
+    ["Bengali", "bn", true],
+    ["Bodo", "brx", false],
+    ["Dogri", "doi", false],
+    ["Gujarati", "gu", true],
+    ["Kashmiri", "ks", false],
+    ["Konkani", "kok", false],
+    ["Maithili", "mai", false],
+    ["Malayalam", "ml", true],
+    ["Manipuri", "mni", false],
+    ["Odia", "or", false],
+    ["Punjabi", "pa", true],
+    ["Sanskrit", "sa", true],
+    ["Santali", "sat", false],
+    ["Sindhi", "sd", true],
+    ["Telugu", "te", true],
+  ]) {
+    const option = getOnboardingLanguageOptions(name, []).find(
+      (language) => language.code === code
+    );
+    assert.ok(option, name);
+    assert.equal(option.whisper, whisper, name);
+    assert.equal(option.parakeet, false, name);
+    assert.equal(option.assemblyai, false, name);
+  }
+});

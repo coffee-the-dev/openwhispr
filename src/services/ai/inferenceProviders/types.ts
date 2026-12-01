@@ -1,8 +1,7 @@
 import type { ReasoningConfig } from "../../BaseReasoningService";
-import type { DictationToneStyle } from "../../../config/toneStyle";
 
 export interface ProviderContext {
-  getSystemPrompt(agentName: string | null, toneStyle?: DictationToneStyle | null): string;
+  getSystemPrompt(agentName: string | null, config: ReasoningConfig): string;
   callChatCompletionsApi(
     endpoint: string,
     apiKey: string,
@@ -19,6 +18,7 @@ export interface ProviderCallParams {
   agentName: string | null;
   config: ReasoningConfig;
   ctx: ProviderContext;
+  onManagedCleanupApplied?: () => void;
 }
 
 export interface InferenceProvider {

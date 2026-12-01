@@ -164,9 +164,11 @@
     "close": "Schließen"
   },
   "windows": {
-    "pttUnavailable": "Der OpenWhispr-Tasten-Listener ist nicht verfügbar."
+    "pttUnavailable": "Der OpenWhispr-Tasten-Listener ist nicht verfügbar.",
+    "listenerBlocked": "Windows hat den OpenWhispr-Tasten-Listener blockiert, was Antivirensoftware tun kann. Bis du OpenWhispr neu startest, nutzt das Diktieren \"{{hotkey}}\" im Modus Tippen; Halten und Tastenkombinationen nur aus Modifikatortasten sind deaktiviert."
   },
   "common": {
+    "delete": "Löschen",
     "continue": "Weiter",
     "retry": "Erneut versuchen",
     "back": "Zurück",
@@ -189,7 +191,16 @@
     "unknownError": "Ein unbekannter Fehler ist aufgetreten",
     "copied": "Kopiert",
     "skip": "Überspringen",
+    "policyAccountChanged": "Ihr Konto hat sich geändert, daher wurde diese Antwort abgebrochen.",
+    "policyBlocked": "Ihre Organisation erlaubt dies auf diesem Gerät nicht.",
+    "managedConfigAmbiguous": "Die verwaltete Einrichtung Ihrer Organisation ist widersprüchlich. Wenden Sie sich an Ihren Administrator.",
     "resizePanel": "Bereichsgröße ändern",
+    "managedDevice": "Verwaltetes Gerät",
+    "managedDeviceAndWorkspace": "Verwaltetes Gerät und Arbeitsbereich",
+    "deviceLocalOnly": "Dieses Gerät verarbeitet Daten nur lokal. Cloud-Funktionen sind auch für zuvor angemeldete Konten nicht verfügbar.",
+    "deviceSignInRequired": "Ihre Organisation verlangt die Anmeldung auf diesem Gerät.",
+    "devicePolicyInvalid": "Die Geräterichtlinie konnte nicht gelesen werden oder ist ungültig. Wenden Sie sich an die Administration. OpenWhispr bleibt bis zur Korrektur gesperrt.",
+    "deviceWorkspaceUnavailable": "Dieses Gerät verlangt lokale Verarbeitung, aber die Arbeitsbereichsrichtlinie des gespeicherten Kontos ist nicht verfügbar. Melden Sie sich ab, um ohne dieses Konto fortzufahren, oder wenden Sie sich an die Administration.",
     "next": "Weiter",
     "copy": "Kopieren"
   },
@@ -302,6 +313,7 @@
             "device": "Läuft auf Ihrem Gerät",
             "offline": "Funktioniert nach der Einrichtung offline",
             "models": "Modelle für Diktat und Assistant wählen",
+            "setup": "Für diesen Computer eingerichtet",
             "free": "Für immer kostenlos"
           }
         },
@@ -355,9 +367,13 @@
           "endpointNotFound": "Der Endpoint stellt keine OpenAI-kompatible Modellliste bereit.",
           "transcriptionEndpointNotFound": "Unter dieser Adresse werden keine Transkriptionen angenommen.",
           "modelNotFound": "Das ausgewählte Modell ist bei diesem Anbieter nicht verfügbar.",
+          "sarvamSeatBudgetExhausted": "Das Ausgabenlimit für deinen Sarvam-AI-Zugang ist erreicht. Erhöhe das Limit, um fortzufahren.",
+          "sarvamNoCredits": "Dein Sarvam-AI-Konto hat kein Guthaben mehr. Lade Guthaben auf, um fortzufahren.",
           "providerStatus": "Der Anbieter hat den Status {{status}} zurückgegeben.",
           "timeout": "Der Verbindungstest hat das Zeitlimit überschritten.",
-          "network": "Der Anbieter ist nicht erreichbar."
+          "network": "Der Anbieter ist nicht erreichbar.",
+          "invalidHeaders": "Ungültiger HTTP-Header. Name und Wert prüfen; Content-Type und Transport-Header können nicht angepasst werden.",
+          "redirected": "Der Server hat die Anfrage umgeleitet. Geben Sie die Adresse ein, auf die er umleitet."
         }
       },
       "local": {
@@ -373,7 +389,76 @@
         "downloadInProgress": "Download läuft",
         "cancelDownload": "Download von {{model}} abbrechen",
         "downloads": "Modell-Downloads",
+        "verifying": "Wird überprüft",
         "installing": "Wird installiert"
+      },
+      "localSetup": {
+        "title": "Wir empfehlen diese Einstellungen",
+        "subtitle": "Passend zu {{computer}} und {{language}} ausgewählt. Diese Modelle laufen auf diesem Gerät.",
+        "subtitleOrganizationText": "Passend zu {{computer}} und {{language}} ausgewählt. Das Diktieren läuft auf diesem Gerät; Chat und KI-Notizen nutzen den Dienst, den Ihre Organisation gewählt hat.",
+        "computer": {
+          "chip": "Chip",
+          "processor": "Prozessor",
+          "memory": "Arbeitsspeicher",
+          "graphics": "Grafik",
+          "builtIn": "Im Chip integriert",
+          "memoryValue": "{{gb}} GB",
+          "mac": "Mac",
+          "windowsLaptop": "Windows-Laptop",
+          "windowsDesktop": "Windows-Desktop-PC",
+          "linuxLaptop": "Linux-Laptop",
+          "linuxDesktop": "Linux-Desktop-PC"
+        },
+        "rows": {
+          "dictation": "Diktat",
+          "cleanup": "Textbereinigung",
+          "assistant": "Assistent"
+        },
+        "description": {
+          "dictation": "Wandelt Ihre Stimme in jeder App in Text um",
+          "cleanup": "Entfernt Füllwörter und korrigiert die Grammatik",
+          "assistant": "Beantwortet Fragen und erledigt Ihre Anfragen"
+        },
+        "badge": {
+          "optional": "Optional",
+          "cloud": "Cloud empfohlen"
+        },
+        "line": {
+          "requiredByOrganization": "Von Ihrer Organisation vorgeschrieben",
+          "organizationModelsUnrunnable": "Keines der von Ihrer Organisation freigegebenen Modelle läuft auf diesem Computer",
+          "languageNotLocal": "Whisper transkribiert {{languages}} nicht und erkennt die Sprache daher selbst. Cloud-Anbieter wie Sarvam AI decken mehr Sprachen ab.",
+          "offToFit": "Aus, damit es in den freien Speicherplatz dieses Computers passt",
+          "failed": "Download fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut"
+        },
+        "unavailable": {
+          "notEnoughMemory": "Nicht genug Arbeitsspeicher",
+          "exceedsMemory": "Übersteigt den Arbeitsspeicher dieses Computers",
+          "memoryUnread": "Arbeitsspeicher nicht erkannt",
+          "organization": "Auf diesem Computer nicht verfügbar",
+          "memoryMac": "{{model}} braucht {{needed}} GB Arbeitsspeicher, dieser Mac hat {{have}} GB",
+          "memoryComputer": "{{model}} braucht {{needed}} GB Arbeitsspeicher, dieser Computer hat {{have}} GB",
+          "memoryUnreadLine": "{{model}} braucht {{needed}} GB Arbeitsspeicher. Wenn dieser Computer so viel hat, schalten Sie es später in den Einstellungen ein"
+        },
+        "button": {
+          "download": "Modelle herunterladen",
+          "downloading": "Wird heruntergeladen",
+          "proceed": "Fortfahren",
+          "noSpace": "Nicht genug freier Speicherplatz"
+        },
+        "retry": "Erneut versuchen",
+        "retryRow": "{{row}} erneut versuchen",
+        "downloaded": "Heruntergeladen",
+        "foot": {
+          "default": "Sie können all das später in den Einstellungen ändern.",
+          "dictationFailed": "Das Diktat muss heruntergeladen sein, bevor es weitergeht. Versuchen Sie es oben erneut, oder gehen Sie zurück und wählen Sie eine andere Einrichtung.",
+          "dictationUnavailable": "Mit den von Ihrer Organisation freigegebenen Modellen ist Diktat auf diesem Computer nicht möglich. Gehen Sie zurück und wählen Sie eine andere Einrichtung.",
+          "finishesInBackground": "Der Rest wird nach dem Fortfahren weiter heruntergeladen und eingeschaltet, sobald er bereit ist.",
+          "failedStaysOff": "Was nicht heruntergeladen wurde, bleibt aus. Sie können es später in den Einstellungen hinzufügen.",
+          "needsMac": "Dafür werden {{needed}} GB benötigt, und auf diesem Mac sind {{free}} GB frei.",
+          "needsComputer": "Dafür werden {{needed}} GB benötigt, und auf diesem Computer sind {{free}} GB frei.",
+          "noSpaceMac": "Das Diktat braucht {{needed}} GB freien Speicherplatz, und dieser Mac hat {{free}} GB. Geben Sie Speicherplatz frei, um fortzufahren.",
+          "noSpaceComputer": "Das Diktat braucht {{needed}} GB freien Speicherplatz, und dieser Computer hat {{free}} GB. Geben Sie Speicherplatz frei, um fortzufahren."
+        }
       }
     },
     "hotkey": {
@@ -438,6 +523,7 @@
       "failed": "Zugriff konnte nicht geprüft werden.",
       "microphone": "Aktiviere OpenWhispr unter Mikrofon.",
       "accessibility": "Ziehe OpenWhispr in Bedienungshilfen und aktiviere es.",
+      "selectApp": "Öffne in „Datenschutz & Sicherheit“ den Bereich „System & App Protection Override“ und wähle OpenWhispr aus.",
       "systemAudio": "Aktiviere OpenWhispr unter „Nur Systemaudioaufnahme“.",
       "screenContext": "Ziehe OpenWhispr in „Bildschirm- & Systemaudioaufnahme“ und aktiviere es.",
       "settings": "Einstellungen",
@@ -581,6 +667,14 @@
     "selfHosted": {
       "endpointHelp": "Zeige auf einen OpenAI-kompatiblen Server in deinem lokalen Netzwerk (z. B. Ollama, LM Studio, vLLM oder llama-server)."
     },
+    "modelRetiredByProvider": "{{provider}} hat {{from}} eingestellt. Umgestellt auf {{to}}.",
+    "modelUnavailableSwitched": "{{from}} ist bei {{provider}} nicht mehr verfügbar. Gewechselt zu {{to}}.",
+    "localModelRetired": "{{from}} ist nicht mehr verfügbar, daher haben wir zu {{to}} gewechselt. Falls es noch nicht heruntergeladen ist, lade es in den Einstellungen herunter.",
+    "localModelRetiredChooseAnother": "{{from}} ist nicht mehr verfügbar. Wähle in den Einstellungen ein anderes lokales Modell.",
+    "localModelRetiredKept": "{{from}} wurde eingestellt. Es funktioniert weiter, da es bereits heruntergeladen ist, kann aber nicht erneut heruntergeladen werden. Wähle in den Einstellungen ein anderes lokales Modell.",
+    "openai": {
+      "modelRetired": "OpenAI hat {{from}} eingestellt. Zu {{to}} gewechselt."
+    },
     "toolCalling": {
       "label": "Tool-Aufrufe",
       "help": "Erlaubt dem Modell, deine Notizen zu durchsuchen, deinen Kalender zu prüfen und mehr. Auto aktiviert es für Modelle, die Tools bekanntermaßen unterstützen.",
@@ -605,9 +699,24 @@
       "requiresMacOS": "macOS {{version}}+",
       "unavailable": "Nicht verfügbar"
     },
+    "browsedProviderHint": "{{current}} wird weiterhin verwendet. Wählen Sie ein Modell, um zu {{provider}} zu wechseln.",
+    "browsedCustomHint": "{{current}} wird weiterhin verwendet. Geben Sie einen Modellnamen ein, um zu Ihrem benutzerdefinierten Endpunkt zu wechseln.",
+    "customInUseHint": "Ihr benutzerdefinierter Endpunkt wird weiterhin verwendet. Wählen Sie ein Modell, um zu {{provider}} zu wechseln.",
+    "providerUnavailable": "{{provider}} kann hier nicht verwendet werden. Wähle ein Modell, um den Anbieter zu wechseln.",
     "fallback": {
       "whisperModelDescription": "Modell",
       "parakeetModelDescription": "NVIDIA-Parakeet-Modell"
+    },
+    "sarvam": {
+      "outputMode": "Ausgabemodus",
+      "codemix": "Gemischte Sprachen (englische Wörter in lateinischer Schrift)",
+      "transcribe": "In der gesprochenen Sprache transkribieren",
+      "verbatim": "Wortgetreu transkribieren",
+      "translate": "Ins Englische übersetzen",
+      "translit": "In lateinische Schrift übertragen"
+    },
+    "elevenlabs": {
+      "keytermsNote": "OpenWhispr sendet geeignete Wörter aus deinem Wörterbuch an ElevenLabs. Wenn solche Wörter mitgesendet werden, berechnet ElevenLabs 20 % mehr."
     }
   },
   "hooks": {
@@ -618,14 +727,26 @@
         "offline": "Sie sind offline",
         "agentUnavailable": "Assistent nicht verfügbar",
         "screenContextSkipped": "Bildschirmkontext übersprungen",
-        "providerRateLimited": "Anbieter-Ratenlimit erreicht"
+        "providerRateLimited": "Anbieter-Ratenlimit erreicht",
+        "outOfCredits": "Guthaben aufgebraucht",
+        "micPermissionDenied": "Mikrofonzugriff verweigert",
+        "micNotFound": "Kein Mikrofon gefunden",
+        "micInUse": "Mikrofon wird verwendet",
+        "micMuted": "Mikrofon stummgeschaltet"
       },
       "errorActions": {
-        "viewTranscript": "Transkript anzeigen"
+        "viewTranscript": "Transkript anzeigen",
+        "openSoundSettings": "Soundeinstellungen",
+        "soundSettingsFailed": "Öffnen fehlgeschlagen"
       },
       "noAudio": {
         "title": "Das haben wir nicht verstanden",
         "description": "Überprüfe dein Mikrofon und versuche es erneut."
+      },
+      "commandAccountChanged": {
+        "title": "Befehl nicht beantwortet",
+        "description": "Das Konto hat gewechselt, bevor er fertig war. Seine Transkription steht im Verlauf des Kontos, unter dem du ihn gesprochen hast.",
+        "descriptionNotSaved": "Das Konto hat gewechselt, bevor er fertig war. Sprich ihn erneut, um jetzt zu fragen."
       },
       "micDisconnected": {
         "title": "Mikrofon getrennt",
@@ -642,18 +763,27 @@
       },
       "errorDescriptions": {
         "providerRateLimited": "Dein Transkriptionsanbieter hat die Anfrage begrenzt. Warte kurz und versuch es erneut.",
+        "openRouterOutOfCredits": "Dein OpenRouter-Konto hat kein Guthaben mehr. Lade es auf openrouter.ai auf und versuch es dann erneut.",
         "agentReasoningFailed": "Ihr Sprachassistent konnte den Befehl nicht verarbeiten – stattdessen wurde das unbearbeitete Transkript eingefügt.",
         "screenContextSkipped": "Der Screenshot konnte nicht gesendet werden, daher lief Ihr Befehl ohne Bildschirmkontext.",
+        "managedRequestRejected": "Der Transkriptionsdienst Ihrer Organisation hat diese Audiodatei abgelehnt (HTTP {{status}}). Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
+        "managedResponseMalformed": "Der Transkriptionsdienst Ihrer Organisation hat eine Antwort gesendet, die OpenWhispr nicht lesen konnte. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
+        "managedChunkTooLarge": "Diese Audiodatei konnte nicht klein genug für den Transkriptionsdienst Ihrer Organisation aufgeteilt werden. Wenden Sie sich an Ihren Administrator.",
         "cleanupTruncated": "Dem KI-Modell ging der Platz aus, bevor es dein Diktat fertig bereinigt hatte.",
         "cleanupDuplicated": "Die KI-Bereinigung hat das Transkript wiederholt. Der Originaltext wurde beibehalten.",
         "cleanupEmptyReply": "Das KI-Modell lieferte eine leere Antwort statt des bereinigten Diktats.",
+        "micPermissionDenied": "Bitte erlauben Sie den Mikrofonzugriff in Ihren Systemeinstellungen und versuchen Sie es erneut.",
+        "micNotFound": "Es wurde kein Mikrofon erkannt. Bitte schließen Sie ein Mikrofon an und versuchen Sie es erneut.",
+        "micInUse": "Das Mikrofon wird von einer anderen Anwendung verwendet. Bitte schließen Sie andere Apps und versuchen Sie es erneut.",
+        "micInUseWindows": "Schließen Sie die App, die das Mikrofon verwendet, und versuchen Sie es erneut. Um exklusiven Zugriff zu verhindern, öffnen Sie Einstellungen → System → Sound → Weitere Soundeinstellungen (unter Windows 10 Sound-Systemsteuerung) → Aufnahme. Deaktivieren Sie unter Eigenschaften Ihres Mikrofons → Erweitert die Option „Anwendungen haben alleinige Kontrolle über das Gerät“. Übernehmen Sie die Änderung, schließen Sie das Soundfenster und wechseln Sie vor dem erneuten Versuch zurück ins Textfeld.",
+        "micMuted": "Ihre Mikrofone blieben stummgeschaltet und haben keinen Ton geliefert. Bitte überprüfen Sie Ihre Soundeingabe-Einstellungen und versuchen Sie es erneut.",
         "selfHostedNotConfigured": "Ihr selbst gehosteter Transkriptionsserver ist nicht konfiguriert oder seine URL ist ungültig. Aktualisieren Sie ihn unter Einstellungen → Sprache zu Text."
       },
       "translationFallback": {
         "unreachableTitle": "Übersetzung nicht verfügbar",
-        "unreachableDescription": "Dein Diktat wurde unübersetzt eingefügt. Überprüfe die Übersetzungseinstellungen.",
+        "unreachableDescription": "Dein Diktat bleibt in der Originalsprache. Überprüfe die Übersetzungseinstellungen.",
         "failedTitle": "Übersetzung fehlgeschlagen",
-        "failedDescription": "Der Originaltext wurde eingefügt. Du kannst es im Verlauf erneut versuchen."
+        "failedDescription": "Dein Diktat bleibt in der Originalsprache. Du kannst es im Verlauf erneut versuchen."
       },
       "pushForceStopped": {
         "title": "Transkription nicht eingefügt",
@@ -688,7 +818,10 @@
         "manualPaste": "Kopiere deinen Text unten und drücke dann {{shortcut}}, um ihn einzufügen.",
         "openSettings": "Einstellungen öffnen",
         "copyToClipboard": "Text kopieren",
-        "copyFailed": "Kopieren fehlgeschlagen"
+        "copyFailed": "Kopieren fehlgeschlagen",
+        "copiedTitle": "Kopiert, nicht eingefügt",
+        "copiedDescription": "Dein Text ist in der Zwischenablage. Automatisches Einfügen benötigt die Bedienungshilfen-Berechtigung. Drücke {{shortcut}}, um manuell einzufügen.",
+        "dontShowAgain": "Nicht mehr anzeigen"
       },
       "pasteFailed": {
         "title": "Automatisches Einfügen fehlgeschlagen"
@@ -735,6 +868,7 @@
         "tlsError": "Zertifikatsfehler — Ihr Netzwerk verwendet möglicherweise SSL-Inspektion, die Downloads blockiert. Versuchen Sie es über ein anderes Netzwerk.",
         "unknown": "Unbekannter Fehler"
       },
+      "verifying": "{{model}} wird überprüft",
       "downloadFailed": {
         "title": "Download fehlgeschlagen"
       },
@@ -1039,7 +1173,8 @@
     "groups": {
       "app": "App",
       "aiModels": "KI-Modelle",
-      "system": "System"
+      "system": "System",
+      "workspace": "Workspace"
     },
     "sections": {
       "general": {
@@ -1060,7 +1195,7 @@
       },
       "llms": {
         "description": "Modelle für Chat, Bereinigung & Zusammenfassungen",
-        "label": "Sprachmodelle"
+        "label": "Sprachmodell"
       },
       "privacyData": {
         "description": "Datenschutz, Berechtigungen & Analyse",
@@ -1069,6 +1204,22 @@
       "system": {
         "description": "Updates, Speicher & Entwicklertools",
         "label": "System"
+      },
+      "workspaceGeneral": {
+        "label": "Allgemein",
+        "description": "Name und Symbol des Workspace"
+      },
+      "workspacePeople": {
+        "label": "Personen",
+        "description": "Mitglieder und Teams"
+      },
+      "workspaceTeamspaces": {
+        "label": "Teamspaces",
+        "description": "Gemeinsame Notizen"
+      },
+      "workspaceDeveloper": {
+        "label": "Entwickler",
+        "description": "API-Schlüssel des Workspace"
       }
     },
     "title": "Einstellungen"
@@ -1083,7 +1234,7 @@
       },
       "examplesTitle": "Beispiele",
       "helper": "Wählen Sie etwas Kurzes und Natürliches zum Aussprechen",
-      "howItWorksDescription": "Wenn Sie 'Hey {{agentName}}' gefolgt von einer Anweisung sagen, wird markierter Text sicher durch das Ergebnis ersetzt. Bei aktiviertem automatischen Einfügen landet die Antwort am Cursor eines fokussierten beschreibbaren Textfelds; andernfalls öffnet sie sich im schwebenden Assistenten-Panel.",
+      "howItWorksDescription": "Wenn Sie 'Hey {{agentName}}' gefolgt von einer Anweisung sagen, wird markierter Text sicher durch das Ergebnis ersetzt. Andere Anfragen öffnen sich im Assistentenfenster.",
       "howItWorksTitle": "So funktioniert es",
       "instructionMode": "Anweisung",
       "placeholder": "z. B. Jarvis, Nova, Atlas...",
@@ -1097,6 +1248,19 @@
     },
     "aiModels": {
       "description": "Bereinigt Transkriptionen, verarbeitet Befehle und korrigiert Fehler unter Beibehaltung Ihres Stils.",
+      "assemblyAiCleanup": {
+        "pickerOn": "Die Standardbereinigung ist in AssemblyAI Dictation enthalten.",
+        "pickerOff": "Die Textbereinigung ist aus. OpenWhispr fügt den ursprünglichen Wortlaut ein.",
+        "description": "AssemblyAI liefert sowohl überarbeiteten Text als auch den ursprünglichen Wortlaut. Bei aktivierter Bereinigung wird der überarbeitete Text eingefügt, andernfalls der ursprüngliche Wortlaut.",
+        "standard": "Standardbereinigung für Diktate",
+        "included": "Im Diktiermodell enthalten. Ein separates Modell ist dafür nicht erforderlich.",
+        "advanced": "Erweiterte Bereinigung",
+        "summary": "Gespeicherter Anbieter für eigene Prompts und Ton & Stil",
+        "advancedHelp": "AssemblyAI übernimmt die Standardbereinigung. Wähle den Anbieter, den OpenWhispr für eigene Prompts oder Ton & Stil verwendet.",
+        "saved": "Gespeichert",
+        "modelNeeded": "Lokales Bereinigungsmodell erforderlich",
+        "modelHelp": "Wähle ein lokales Modell und lade es herunter, um deinen Ton oder eigenen Prompt anzuwenden. AssemblyAI übernimmt die Standardbereinigung."
+      },
       "enableTextCleanup": "Textbereinigung aktivieren",
       "enableTextCleanupDescription": "KI entfernt Füllwörter, korrigiert Grammatik und Zeichensetzung",
       "modes": {
@@ -1123,6 +1287,14 @@
       "dataManagementTitle": "Datenverwaltung",
       "modelCache": "Modell-Cache",
       "open": "Öffnen",
+      "retiredModels": {
+        "label": "Eingestellte Modelle",
+        "description": "Diese Modelle werden nicht mehr angeboten, liegen aber noch auf dem Datenträger: {{models}}.",
+        "remove": "Entfernen",
+        "confirmTitle": "Eingestellte Modelle entfernen?",
+        "confirmDescription": "Dadurch werden die Dateien der Modelle gelöscht, die der Katalog nicht mehr anbietet. Andere heruntergeladene Modelle bleiben erhalten.",
+        "failedDescription": "Einige Dateien konnten nicht entfernt werden. Möglicherweise wird ein Modell noch verwendet. Starte die App neu und versuche es erneut."
+      },
       "removeModels": {
         "confirmText": "Modelle löschen",
         "description": "Dadurch werden alle lokal zwischengespeicherten Whisper-Modelle ({{path}}) gelöscht und Speicherplatz freigegeben. Sie können sie über die Modellauswahl erneut herunterladen.",
@@ -1199,10 +1371,10 @@
         "resetToDefault": "Auf {{hotkey}} zurücksetzen",
         "title": "Diktat-Hotkey",
         "linuxPttPermissionTitle": "Gedrückt halten zum Sprechen erfordert zusätzliche Einrichtung",
-        "linuxPttPermissionDescription": "Führen Sie diesen Befehl aus und melden Sie sich ab/an: sudo usermod -aG input $USER",
+        "linuxPttPermissionDescription": "Führen Sie diesen Befehl aus, melden Sie sich dann von Ihrem Linux-Benutzerkonto ab und wieder an: sudo usermod -aG input $USER",
         "linuxPttSetupTitle": "Gedrückt halten zum Sprechen erfordert Einrichtung",
         "linuxPttSetupDescription": "Ihr Benutzer benötigt Zugriff auf die Tastatureingabegeräte.",
-        "linuxPttSetupNote": "Melden Sie sich nach dem Ausführen des Befehls ab und wieder an.",
+        "linuxPttSetupNote": "Melden Sie sich nach dem Ausführen des Befehls von Ihrem Linux-Benutzerkonto ab und dann wieder an.",
         "hyprlandConfigWriteWarningTitle": "Hyprland-Tastenkombinationen werden nicht dauerhaft gespeichert",
         "hyprlandConfigWriteWarningDescription": "OpenWhispr kann nicht in {{path}} schreiben. Deshalb bleiben Tastenkombinationen nach einem Neuladen der Hyprland-Konfiguration nicht erhalten. Stellen Sie sicher, dass die Datei existiert und beschreibbar ist.",
         "hyprlandUnbindDescription": "Unter Hyprland beansprucht OpenWhispr die ausgewählte Tastenkombination. Jede vorhandene Hyprland-Belegung mit derselben Tastenkombination wird aufgehoben, wenn OpenWhispr seine Tastenkombination registriert."
@@ -1216,7 +1388,7 @@
       },
       "voiceAgentHotkey": {
         "title": "Sprachassistent-Hotkey",
-        "description": "Sprechen Sie einen Befehl und der Assistent nutzt Ihre Notizen, Ihren Kalender und Web-Tools. Die Antwort wird am fokussierten beschreibbaren Cursor eingefügt, ersetzt markierten Text oder öffnet sich im schwebenden Panel."
+        "description": "Sprechen Sie eine Anfrage und der Assistent antwortet in seinem eigenen Fenster, mit Ihren Notizen, Ihrem Kalender und Web-Tools. Vorher markierter Text geht als Kontext mit."
       },
       "microphone": {
         "description": "Wählen Sie das Eingabegerät für das Diktat",
@@ -1236,6 +1408,9 @@
         "disableAllDescription": "Alles stummschalten außer Fehlermeldungen",
         "meetingDetection": "Meeting-Erkennung",
         "meetingDetectionDescription": "Benachrichtigen, wenn ein Meeting erkannt wird, um die Aufnahme zu starten",
+        "ignoredApps": "Ignorierte Apps",
+        "ignoredAppsDescription": "Die Meeting-Erkennung fragt nicht nach, wenn diese Apps das Mikrofon nutzen",
+        "stopIgnoringApp": "Nicht mehr ignorieren",
         "calendarReminders": "Kalendererinnerungen",
         "calendarRemindersDescription": "Benachrichtigen, wenn ein geplantes Meeting bald beginnt"
       },
@@ -1375,6 +1550,8 @@
     "privacy": {
       "description": "Lege fest, was OpenWhispr auf diesem Gerät speichert.",
       "title": "Datenschutz",
+      "modelListUpdates": "Aktualisierungen der Modellliste",
+      "modelListUpdatesDescription": "Prüft alle 15 Minuten die öffentliche Modellliste von OpenWhispr auf GitHub auf neue und eingestellte Modelle. Änderungen werden nach einem Neustart vollständig wirksam.",
       "dictationHistoryTitle": "Diktatverlauf",
       "meetingsTitle": "Meetings",
       "storageTitle": "Gespeicherte Audiodateien",
@@ -1390,6 +1567,9 @@
       "audioStorageFiles": "{{count}} Dateien, {{size}}",
       "audioStorageEmpty": "Keine Audiodateien gespeichert",
       "clearAllAudio": "Alle Audiodateien löschen",
+      "audioStorageHistoryFiles": "{{count}} Dateien in diesem Verlauf, {{size}}",
+      "audioStorageHistoryEmpty": "Keine Audiodateien in diesem Verlauf",
+      "clearHistoryAudio": "Audio löschen",
       "clearAllAudioConfirm": "Alle gespeicherten Audiodateien löschen? Dies kann nicht rückgängig gemacht werden.",
       "dataRetention": "Diktatverlauf speichern",
       "dataRetentionDescription": "Führt eine Liste deiner Diktate im Verlauf. Wenn deaktiviert, werden Diktate weiterhin transkribiert und eingefügt, aber nicht gespeichert. Meeting-Notizen werden immer gespeichert.",
@@ -1414,7 +1594,7 @@
       "selfHostedStreamingNote": "Erfordert einen Server, der Streaming-Transkription unterstützt."
     },
     "llms": {
-      "title": "Sprachmodelle",
+      "title": "Sprachmodell",
       "description": "Konfigurieren Sie Modelle für Bereinigung, Notizformatierung und Chat",
       "tabs": {
         "dictationCleanup": "Diktat-Bereinigung",
@@ -1521,16 +1701,351 @@
       "endpointUrl": "Endpunkt-URL",
       "serverUrl": "Server-URL",
       "apiKeyOptional": "API-Schlüssel (optional)",
+      "headers": "HTTP-Header",
+      "headersHelp": "Werden mit jeder Anfrage an diesen Server gesendet, etwa ein API-Schlüssel, den ein Gateway verlangt.",
+      "headerName": "Headername",
+      "headerValue": "Headerwert",
+      "removeHeader": "Entfernen",
+      "addHeader": "Header hinzufügen",
+      "unauthorized": "Ihr Server hat die Anfrage abgelehnt (401/403). Prüfen Sie die Header unten oder die Authentifizierungseinstellungen des Servers.",
+      "headerErrors": {
+        "missingName": "Geben Sie einen Headernamen ein.",
+        "invalidName": "Headernamen dürfen keine Leerzeichen, Doppelpunkte oder andere Trennzeichen enthalten.",
+        "reserved": "Diesen Header setzt OpenWhispr selbst.",
+        "invalidValue": "Dieser Wert enthält ein Zeichen, das ein Header nicht übertragen kann, etwa ein typografisches Anführungszeichen."
+      },
       "apiKeyHelp": "Wird als Bearer-Token gesendet. Alle Transkriptionsserver-Einstellungen verwenden diesen Schlüssel.",
       "modelHelp": "Wähle ein vom Server gelistetes Modell oder gib seine ID ein. Leer lassen für das Standardmodell des Servers.",
       "modelsUnavailable": "Die Modelle dieses Servers konnten nicht abgerufen werden. Gib stattdessen eine Modell-ID ein.",
       "meetingUrlHelp": "Leer lassen, um den Diktat-Server zu verwenden.",
       "previewUnavailable": "Die Live-Vorschau benötigt ein lokales Modell. Ein selbst gehosteter Server liefert das Transkript, wenn du stoppst."
+    },
+    "billing": {
+      "addSeats": {
+        "title": "Plätze hinzufügen",
+        "invoiceDate": "Nächste Rechnung · {{date}}",
+        "quantity": "Zusätzliche Plätze",
+        "decrease": "Plätze verringern",
+        "increase": "Plätze erhöhen",
+        "now": "Jetzt",
+        "after": "Danach",
+        "inUse": "Belegt",
+        "pending": "Ausstehende Plätze",
+        "available": "Verfügbar",
+        "total": "Plätze insgesamt",
+        "price": "Preis",
+        "perMonth": "{{price}} / Platz / Monat",
+        "proration": "Auf der nächsten Rechnung",
+        "confirm_one": "{{count}} Platz hinzufügen",
+        "confirm_other": "{{count}} Plätze hinzufügen",
+        "adding": "Wird hinzugefügt…",
+        "failure": "Die Änderung konnte nicht bestätigt werden. Die aktuelle Anzahl wird geprüft.",
+        "success": "{{workspace}} hat jetzt insgesamt {{count}} Plätze.",
+        "limitReached": "Der Arbeitsbereich hat sein Platzlimit erreicht.",
+        "occupancyMinimum": "Die Gesamtzahl muss mindestens {{minimum}} betragen, um alle belegten Plätze abzudecken.",
+        "previewFailed": "Die Preise konnten nicht geladen werden."
+      },
+      "free": {
+        "inviteTeammates": "Teammitglieder einladen",
+        "upgradeToBusiness": "Auf Business upgraden",
+        "proHint": "Nur Sie? Pro kostet {{price}} / Monat.",
+        "viewPersonal": "Persönlichen Plan ansehen",
+        "countFailed": "Konnte nicht prüfen, wer in diesem Workspace ist."
+      },
+      "errors": {
+        "noTeammates": "Laden Sie ein Teammitglied ein, bevor Sie Business starten."
+      },
+      "picker": {
+        "label": "Angezeigter Plan",
+        "personal": "Persönlich",
+        "workspaces": "Workspaces",
+        "loadFailed": "Workspaces konnten nicht geladen werden"
+      },
+      "workspaceUnavailable": {
+        "title": "Workspace-Plan nicht verfügbar",
+        "description": "Dein Zugriff bleibt unverändert."
+      },
+      "tiles": {
+        "upgradeWorkspace": "Workspace upgraden",
+        "createWorkspace": "Workspace erstellen"
+      },
+      "plans": {
+        "pricePerMonth": "{{price}} / Monat",
+        "pricePerMonthYearly": "{{price}} / Monat, jährliche Abrechnung",
+        "pricePerSeat": "{{price}} / Platz / Monat",
+        "pricePerSeatYearly": "{{price}} / Platz / Monat, jährliche Abrechnung",
+        "yourPlan": "Ihr Tarif",
+        "pro": {
+          "includes": "Alles aus Free, plus",
+          "features": {
+            "unlimitedCloud": "Unbegrenzte Cloud-Transkription",
+            "syncDevices": "Geräteübergreifende Synchronisierung",
+            "publicLinks": "Öffentliche Links für Notizen",
+            "apiMcp": "Persönlicher API- und MCP-Zugang",
+            "mobileApp": "Mobile App"
+          }
+        },
+        "business": {
+          "includes": "Alles aus Pro, plus",
+          "features": {
+            "workspaceRoles": "Workspace-Rollen und Mitglieder",
+            "assistantMode": "Assistentenmodus",
+            "chatOverData": "Chat über Ihre Daten",
+            "prioritySupport": "Prioritäts-Support"
+          }
+        },
+        "enterprise": {
+          "includes": "Alles aus Business, plus",
+          "features": {
+            "managedCredits": "Verwaltete API-Guthaben",
+            "ssoCompliance": "SSO und Compliance",
+            "adminControls": "Admin-Steuerung und Richtlinien",
+            "dedicatedSupport": "Dedizierter Support"
+          }
+        }
+      },
+      "personal": {
+        "blocks": {
+          "currentPlan": "Aktueller Plan",
+          "usage": "Nutzung",
+          "billingDetails": "Abrechnungsdetails"
+        },
+        "signedOut": {
+          "title": "Nicht angemeldet",
+          "body": "Melde dich an, um deinen Plan zu sehen."
+        },
+        "failed": {
+          "title": "Plan nicht verfügbar",
+          "body": "Dein Zugriff bleibt unverändert."
+        },
+        "actions": {
+          "cancelTrial": "Testphase kündigen",
+          "cancelBusiness": "Business kündigen",
+          "keepPlan": "{{plan}} behalten",
+          "subscribePro": "Pro abonnieren",
+          "manageBilling": "Abrechnung verwalten",
+          "updatePayment": "Zahlung aktualisieren",
+          "cancelPro": "Pro kündigen"
+        },
+        "usage": {
+          "cloudTranscription": "Cloud-Transkription",
+          "unlimited": "Unbegrenzt",
+          "wordsValue": "{{used}} / {{limit}} Wörter",
+          "wordsLeft": "Noch {{remaining}} Wörter in den letzten 7 Tagen",
+          "rolling": "Zählt die letzten 7 Tage. Lokale Modelle und eigene API-Schlüssel sind unbegrenzt.",
+          "limitReached": "Limit erreicht. Lokale Modelle und eigene API-Schlüssel funktionieren weiterhin."
+        },
+        "stores": {
+          "appStore": "App Store",
+          "playStore": "Google Play",
+          "unknown": "App-Store deines Telefons"
+        },
+        "badges": {
+          "stripeTrial": "Testphase",
+          "trial_one": "Testphase · noch {{count}} Tag",
+          "trial_other": "Testphase · noch {{count}} Tage",
+          "pastDue": "Überfällig",
+          "cancelled": "Gekündigt",
+          "yearly": "Jährlich",
+          "monthly": "Monatlich"
+        },
+        "price": {
+          "trialStarts": "Abrechnung ab {{date}}",
+          "trialYearlyStarts": "Jährliche Abrechnung ab {{date}}",
+          "free": "$0",
+          "billedYearly": "Jährliche Abrechnung"
+        },
+        "banners": {
+          "endingDated": {
+            "title": "{{plan}} endet am {{date}}",
+            "body": "Du kannst deinen Tarif im Abrechnungsportal behalten."
+          },
+          "ending": {
+            "title": "{{plan}} läuft aus",
+            "body": "Du kannst deinen Tarif im Abrechnungsportal behalten."
+          },
+          "paymentFailedRetry": {
+            "title": "Zahlung fehlgeschlagen",
+            "body": "Bis zur erfolgreichen Zahlung gelten die Limits des kostenlosen Tarifs. Nächster Versuch am {{date}}."
+          },
+          "coveredPastDue": {
+            "title": "{{workspace}} deckt dich bereits ab",
+            "body": "Prüfe die fehlgeschlagene Zahlung im Abrechnungsportal."
+          },
+          "coveredPastDueUnnamed": {
+            "title": "Ein Workspace deckt dich bereits ab",
+            "body": "Prüfe die fehlgeschlagene Zahlung im Abrechnungsportal."
+          },
+          "coveredStripeTrial": {
+            "title": "{{workspace}} deckt dich bereits ab",
+            "body": "Am Ende der Testphase wird Pro zu einem kostenpflichtigen Abo."
+          },
+          "coveredStripeTrialUnnamed": {
+            "title": "Ein Workspace deckt dich bereits ab",
+            "body": "Am Ende der Testphase wird Pro zu einem kostenpflichtigen Abo."
+          },
+          "coveredPaying": {
+            "title": "{{workspace}} deckt dich bereits ab",
+            "body": "Du zahlst weiterhin für {{plan}}."
+          },
+          "coveredPayingUnnamed": {
+            "title": "Ein Workspace deckt dich bereits ab",
+            "body": "Du zahlst weiterhin für {{plan}}."
+          },
+          "coveredStore": {
+            "title": "{{workspace}} deckt dich bereits ab",
+            "body": "Du kannst deinen {{plan}}-Kauf im App-Store deines Smartphones einsehen."
+          },
+          "coveredStoreUnnamed": {
+            "title": "Ein Workspace deckt dich bereits ab",
+            "body": "Du kannst deinen {{plan}}-Kauf im App-Store deines Smartphones einsehen."
+          },
+          "covered": {
+            "title": "{{workspace}} deckt dich ab",
+            "body": "Dein Workspace-Platz gibt dir auch hier unbegrenzte Nutzung."
+          },
+          "coveredUnnamed": {
+            "title": "Ein Workspace deckt dich ab",
+            "body": "Dein Workspace-Platz gibt dir auch hier unbegrenzte Nutzung."
+          },
+          "paymentFailed": {
+            "title": "Zahlung fehlgeschlagen",
+            "body": "Bis die Zahlung durchgeht, gelten die Free-Limits."
+          },
+          "storeRenewalFailed": {
+            "title": "Verlängerung fehlgeschlagen",
+            "body": "Der App-Store deines Telefons versucht es erneut. Aktualisiere dort deine Zahlung."
+          },
+          "weeklyLimit": {
+            "title": "Wochenlimit erreicht",
+            "body": "Cloud-Transkription ist wieder verfügbar, sobald Wörter älter als 7 Tage herausfallen. Lokale Modelle und eigene API-Schlüssel funktionieren weiterhin."
+          }
+        },
+        "details": {
+          "nextInvoice": "Nächste Rechnung",
+          "finalInvoice": "Schlussrechnung",
+          "firstInvoice": "Erste Rechnung",
+          "nextRetry": "Nächster Zahlungsversuch",
+          "amountDue": "Offener Betrag",
+          "ends": "Endet am",
+          "ended": "Beendet am",
+          "billingContact": "Rechnungskontakt",
+          "periodEnds": "Aktueller Zeitraum endet",
+          "billedThrough": "Abgerechnet über",
+          "accessUntil": "Zugriff bis"
+        }
+      },
+      "workspace": {
+        "managedAccount": "Verwaltetes Konto",
+        "billingDetails": "Abrechnungsdetails",
+        "workspaceDetails": "Workspace-Details",
+        "badges": {
+          "trial_one": "Testphase · noch {{count}} Tag",
+          "trial_other": "Testphase · noch {{count}} Tage",
+          "trialUndated": "Testphase",
+          "pastDue": "Überfällig",
+          "unpaid": "Unbezahlt",
+          "incomplete": "Unvollständig",
+          "cancelled": "Gekündigt",
+          "paused": "Pausiert"
+        },
+        "interval": {
+          "monthly": "Monatlich",
+          "annual": "Jährlich"
+        },
+        "planLine": {
+          "seatPrice": "{{price}} pro Platz und Monat",
+          "customPricing": "Individuelle Preise",
+          "free": "$0",
+          "invoicedByOpenWhispr": "Abgerechnet durch OpenWhispr",
+          "paidBy": "Bezahlt von {{workspace}}",
+          "personalApplies": "Dein persönlicher Plan gilt"
+        },
+        "actions": {
+          "manageBilling": "Abrechnung verwalten",
+          "updatePayment": "Zahlung aktualisieren",
+          "finishCheckout": "Bezahlvorgang abschließen",
+          "keepPlan": "{{plan}} behalten",
+          "resubscribe": "Erneut abonnieren",
+          "openConsole": "Konsole öffnen",
+          "upgradeEnterprise": "Auf Enterprise upgraden",
+          "viewPersonal": "Persönlichen Plan ansehen",
+          "copyEmail": "E-Mail kopieren"
+        },
+        "banners": {
+          "ends": {
+            "title": "{{plan}} endet am {{date}}",
+            "body": "Deine Mitglieder behalten {{plan}} bis dahin."
+          },
+          "endsUndated": {
+            "title": "{{plan}} wird beendet",
+            "body": "Deine Mitglieder behalten {{plan}} bis zum Ende des aktuellen Zeitraums."
+          },
+          "paymentFailed": {
+            "title": "Zahlung fehlgeschlagen",
+            "body": "Aktualisiere die Zahlungsmethode, damit deine Mitglieder {{plan}} wieder nutzen können."
+          },
+          "paused": {
+            "title": "{{plan}} ist pausiert",
+            "body": "Deine Mitglieder nutzen ihre persönlichen Pläne, bis die Zahlung durchgeht."
+          },
+          "checkoutIncomplete": {
+            "title": "Bezahlvorgang nicht abgeschlossen",
+            "body": "Schließe den Bezahlvorgang ab, um {{plan}} für deine Mitglieder zu starten."
+          },
+          "ended": {
+            "title": "{{plan}} endete am {{date}}",
+            "body": "Deine Mitglieder nutzen wieder ihre persönlichen Pläne."
+          },
+          "endedUndated": {
+            "title": "{{plan}} ist beendet",
+            "body": "Deine Mitglieder nutzen wieder ihre persönlichen Pläne."
+          },
+          "memberPaymentProblem": {
+            "title": "{{workspace}} hat ein Zahlungsproblem",
+            "body": "Dein persönlicher Plan gilt, bis die Zahlung für den Arbeitsbereich erfolgreich ist."
+          },
+          "memberPaused": {
+            "title": "Der Plan von {{workspace}} ist pausiert",
+            "body": "Dein persönlicher Plan gilt, bis er zurück ist."
+          }
+        },
+        "usage": {
+          "seats": "Plätze",
+          "members": "Mitglieder",
+          "noSeatsLeft": "Keine Plätze mehr frei",
+          "noSeatsLeftWithInvites_one": "Keine Plätze mehr frei · {{count}} offene Einladung",
+          "noSeatsLeftWithInvites_other": "Keine Plätze mehr frei · {{count}} offene Einladungen",
+          "pendingInvites_one": "{{count}} offene Einladung",
+          "pendingInvites_other": "{{count}} offene Einladungen"
+        },
+        "details": {
+          "nextInvoice": "Nächste Rechnung",
+          "nextRetry": "Nächster Zahlungsversuch",
+          "amountDue": "Offener Betrag",
+          "billingContact": "Rechnungskontakt",
+          "finalInvoice": "Schlussrechnung",
+          "firstInvoice": "Erste Rechnung",
+          "ends": "Endet",
+          "ended": "Endete",
+          "billing": "Abrechnung",
+          "periodEnds": "Aktueller Zeitraum endet",
+          "workspace": "Workspace",
+          "yourRole": "Deine Rolle",
+          "yourSeat": "Dein Platz",
+          "managedBy": "Verwaltet von",
+          "invoicedByOpenWhispr": "Abgerechnet durch OpenWhispr",
+          "paidSeat": "Bezahlter Platz",
+          "noPaidSeat": "Kein bezahlter Platz"
+        }
+      }
     }
   },
   "models": {
     "learnMore": "Mehr erfahren",
     "noneAvailable": "Keine Modelle verfügbar",
+    "legacy": "Veraltet",
+    "legacyHint": "Wird nicht mehr angeboten. Nach einem Wechsel zu einem anderen Modell wird es nicht mehr angezeigt.",
     "descriptions": {
       "cohere": {
         "cohere_transcribe_03_2026": "Präzisestes lokales ASR (5,42 % durchschnittliche WER, 14 Sprachen). Keine automatische Spracherkennung"
@@ -1540,7 +2055,8 @@
         "parakeet_unified_en_0_6b": "Englisch-only ASR mit Spitzen-Genauigkeit (5,91% durchschnittliche WER)",
         "nemotron_speech_streaming_en_0_6b": "Englische Streaming-ASR von NVIDIA Nemotron",
         "nemotron_3_5_asr_streaming_0_6b": "Mehrsprachige Streaming-ASR von NVIDIA Nemotron mit automatischer Spracherkennung (15 Sprachen)",
-        "orukeet": "Feinabgestimmtes Parakeet für mehrsprachige Spracherkennung"
+        "orukeet": "Feinabgestimmtes Parakeet für mehrsprachige Spracherkennung",
+        "parakeet_tdt_110m_en": "Schlanke englische ASR mit Zeichensetzung für leistungsschwache Rechner"
       },
       "diarization": {
         "segmentation": "Sprachgrenzerkennung für die Sprecherzuordnung",
@@ -1552,7 +2068,9 @@
         "small": "Bessere Qualität, langsamer",
         "medium": "Hohe Qualität",
         "large": "Beste Qualität, am langsamsten",
-        "turbo": "Schnell mit guter Qualität"
+        "turbo": "Schnell mit guter Qualität",
+        "large_q5": "Large mit einem Drittel der Downloadgröße",
+        "turbo_q5": "Turbo mit einem Drittel der Downloadgröße"
       },
       "local": {
         "qwen_qwen3_5_9b_q4_k_m": "Leistungsstarkes Hybridmodell",
@@ -1589,7 +2107,17 @@
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "MoE von Liquid AI, hohe Qualität mit nur 1,5B aktiven Parametern",
         "liquidai_lfm2_2_6b_q4_k_m": "Ausgewogenes LFM2 für hochwertigere Bereinigung",
         "liquidai_lfm2_5_350m_q8_0": "Ultraleichtes Modell für schnelle Diktatbereinigung",
-        "liquidai_lfm2_5_230m_q8_0": "Winziges Modell, sofortige Bereinigung auf bescheidener Hardware"
+        "liquidai_lfm2_5_230m_q8_0": "Winziges Modell, sofortige Bereinigung auf bescheidener Hardware",
+        "liquidai_lfm3_1_7b_qad_q4_0": "Das neueste kleine Modell von Liquid AI",
+        "liquidai_lfm3_vl_2b_qad_q4_0": "LFM3-Vision-Modell von Liquid AI, hier für Text genutzt",
+        "liquidai_lfm3_omni_2b_q4_0": "Multimodales LFM3-Modell von Liquid AI, hier für Text genutzt",
+        "qwen_qwen3_5_0_8b_q4_k_m": "Winziges Qwen3.5 für die schnellste Bereinigung",
+        "qwen_qwen3_8_27b_q4_k_m": "Leistungsstärkstes Qwen-Modell für Rechner mit 32 GB",
+        "qwen_qwen3_6_35b_a3b_q4_k_m": "Schnelles Mixture-of-Experts-Modell, 3B aktive Parameter",
+        "mistral_ministral_3_14b_instruct_2512_q4_k_m": "Mistrals 14B-Modell mit Tool-Nutzung, 256K Kontext",
+        "mistral_ministral_3_8b_instruct_2512_q4_k_m": "Schnelles Modell ohne Denkphase für Bereinigung und Tools",
+        "mistral_ministral_3_3b_instruct_2512_q4_k_m": "Klein und schnell für die Diktatbereinigung",
+        "gemma_gemma_4_12b_it_qat_q4_0": "Offizieller QAT-Build von Google, ideal für Rechner mit 16 GB"
       }
     },
     "errors": {
@@ -1597,6 +2125,21 @@
       "contextTooLargeGeneric": "Das ist zu lang, als dass {{model}} es auf diesem Computer lesen könnte. Versuchen Sie ein Cloud-Modell oder führen Sie die Aktion für eine kürzere Auswahl aus.",
       "localServerUnavailable": "{{model}} konnte auf diesem Computer nicht gestartet werden. Versuchen Sie es erneut oder wechseln Sie zu einem Cloud-Modell.",
       "localModelBusy": "Das lokale Modell bearbeitet noch eine andere Anfrage. Warten Sie, bis sie abgeschlossen ist, und versuchen Sie es dann erneut."
+    },
+    "policy": {
+      "guidance": "Ihre Organisation hat diese Modelle genehmigt. Wählen Sie eines, das zu Ihrem Computer passt.",
+      "notApproved": "Von Ihrer Organisation nicht genehmigt",
+      "noneSupported": "Ihre Organisation hat kein lokales Modell genehmigt, das diese App-Version unterstützt. Aktualisieren Sie OpenWhispr oder wenden Sie sich an Ihre Administration.",
+      "emptyIntersection": "Ihre Arbeitsbereiche haben kein gemeinsames genehmigtes lokales Modell. Wenden Sie sich an Ihre Administration.",
+      "modelBlocked": "Wählen Sie ein von Ihrer Organisation genehmigtes lokales Modell.",
+      "modeBlocked": "Ihre Organisation hat die lokale Verarbeitung deaktiviert.",
+      "unresolved": "Die Arbeitsbereichsrichtlinie konnte nicht ermittelt werden. Stellen Sie eine Verbindung her und versuchen Sie es erneut.",
+      "versionBlocked": "Aktualisieren Sie OpenWhispr, um die genehmigten Modelle Ihrer Organisation zu nutzen.",
+      "updateRequired": "Update erforderlich",
+      "unavailable": "Derzeit nicht verfügbar",
+      "installedTitle": "Installierte lokale Modelle",
+      "installedHint": "Ihre Organisation hat die lokale Verarbeitung deaktiviert, daher können diese Modelle nicht ausgeführt werden. Sie bleiben auf Ihrem Computer, bis Sie sie löschen.",
+      "chooseModel": "Lokales Modell auswählen"
     }
   },
   "insights": {
@@ -1633,6 +2176,7 @@
     "settings": "Einstellungen",
     "support": "Support",
     "integrations": "Integrationen",
+    "accountMenu": "Konto: {{name}}",
     "chat": "Chat",
     "collapse": "Seitenleiste einklappen",
     "expand": "Seitenleiste ausklappen"
@@ -1655,20 +2199,42 @@
     "deleteConfirm": "Diese Unterhaltung wird dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
     "searchChats": "Chats suchen",
     "inputPlaceholder": "Frag etwas...",
+    "sourceNote": {
+      "from": "Aus der Notiz",
+      "open": "Notiz öffnen",
+      "deleted": "Diese Notiz wurde gelöscht",
+      "deletedShort": "Gelöscht",
+      "askAbout": "Frag etwas zu {{title}}..."
+    },
     "starters": {
       "todos": "Liste meine letzten Aufgaben auf",
       "meeting": "Bereite mich auf mein nächstes Meeting vor"
-    }
+    },
+    "fork": "Abzweigen",
+    "forked": "Abgezweigter Chat",
+    "forkedFrom": "Abgezweigt von „{{title}}“",
+    "forkFailed": "Chat konnte nicht abgezweigt werden",
+    "sendNotStarted": "Dieser Chat ist beschäftigt. Deine Nachricht wurde nicht gesendet. Versuche es nach Abschluss der aktuellen Anfrage erneut.",
+    "openFailed": "Dieser Chat ist nicht mehr verfügbar.",
+    "localModelDownloading": "Dein Assistenzmodell wird noch heruntergeladen. Der Chat startet, sobald es bereit ist.",
+    "localModelMissing": "Wähle in den Einstellungen ein Modell für Chat, um auf diesem Gerät zu chatten.",
+    "answering": "Antwort wird erstellt…",
+    "conversationCreateFailed": "Die Unterhaltung konnte nicht gestartet werden. Deine Frage ist wieder unter „Neuer Chat“.",
+    "messageSaveFailed": "Diese Nachricht konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "conversationLoadFailed": "Diese Unterhaltung konnte nicht geladen werden. Bitte versuche es erneut."
   },
   "notes": {
     "mutationErrors": {
       "folderNameRequired": "Gib einen Ordnernamen ein.",
       "folderAlreadyExists": "Ein Ordner mit diesem Namen existiert bereits.",
+      "folderNameTakenIn": "„{{name}}“ wird bereits in „{{parent}}“ verwendet. Ein Ordnername kann pro Bereich nur einmal verwendet werden.",
+      "folderNameTakenTopLevel": "„{{name}}“ wird bereits auf oberster Ebene verwendet. Ein Ordnername kann pro Bereich nur einmal verwendet werden.",
+      "reservedSubfolderName": "„{{name}}“ ist in Privat der Name eines Standardordners, daher kann ein Unterordner ihn nicht verwenden.",
       "folderNotFound": "Dieser Ordner wurde nicht gefunden.",
       "defaultFolderImmutable": "Standardordner können nicht geändert werden.",
       "spaceNameRequired": "Gib einen Bereichsnamen ein.",
       "spaceNotFound": "Dieser Bereich wurde nicht gefunden.",
-      "privateSpaceImmutable": "Dein persönlicher Bereich kann nicht geändert werden.",
+      "privateSpaceImmutable": "„Privat“ kann nicht geändert werden.",
       "generic": "Die Änderung konnte nicht abgeschlossen werden. Bitte versuche es erneut."
     },
     "sidebar": {
@@ -1676,13 +2242,46 @@
       "templatesAndActions": "Vorlagen & Aktionen"
     },
     "spaces": {
-      "privateSpaces": "Private Notizen",
-      "personal": "Persönlich",
+      "privateSpaces": "Privat",
+      "personal": "Privat",
+      "stillViaTeams": "Du hast weiterhin Zugriff auf {{space}} über {{teams}}.",
+      "copyToPrivate": "Nach Privat kopieren",
+      "moveToWorkspacePrivate": "Nach {{workspace}} › Privat verschieben",
+      "workspacePrivate": "{{workspace}} › Privat",
+      "confirmCopyTitle": "Nach Privat kopieren?",
+      "confirmCopy": "Die Notiz bleibt in {{space}}.",
+      "copiedToPrivate": "Nach „Privat“ kopiert",
+      "couldNotCopyNote": "Notiz konnte nicht kopiert werden",
+      "openCopy": "Öffnen",
+      "noteAlreadyInTeam": "„{{title}}“ ist bereits in {{space}}. Für eine private Kopie „Nach Privat kopieren“ verwenden.",
+      "folderAlreadyInTeam": "„{{name}}“ ist bereits in {{space}}. Für private Kopien „Nach Privat kopieren“ bei den Notizen darin verwenden.",
+      "workspacesLoading": "Die Workspaces werden noch geladen. Bitte gleich noch einmal versuchen.",
+      "cantMoveIntoLegacy": "Notizen können nicht nach {{space}} verschoben werden, da es zu keinem Workspace gehört.",
+      "confirmMoveInFolderSubfolders": "Alle in {{space}} können diesen Ordner sehen und bearbeiten, einschließlich {{subfolders}} und {{notes}}. Ordner und Notizen können später nicht wieder aus einem Teamspace herausbewegt werden.",
+      "confirmMoveInSubfolder": "Alle in {{space}} können diesen Unterordner und seine Notizen sehen und bearbeiten. Er wird in {{space}} zu einem Ordner auf oberster Ebene, und diese Verschiebung kann nicht rückgängig gemacht werden.",
       "moved": "„{{title}}“ nach {{target}} verschoben",
       "couldNotMoveNote": "Notiz konnte nicht verschoben werden",
       "undo": "Rückgängig",
       "noteCount_one": "{{count}} Notiz",
       "noteCount_other": "{{count}} Notizen"
+    },
+    "deviceNotes": {
+      "title": "Auf diesem Gerät",
+      "info": "Diese Notizen sind keinem Konto zugeordnet. Verschieben Sie eine Notiz, um sie zu behalten und zu bearbeiten.",
+      "infoLabel": "Über Notizen auf diesem Gerät",
+      "moveNote": "Nach Privat verschieben",
+      "moveFolder": "Ordner nach Privat verschieben",
+      "moveAll": "Alle nach Privat verschieben",
+      "moveAllTo": "Alle in Ordner verschieben",
+      "moved": "Nach „Privat“ verschoben",
+      "movedCount_one": "{{count}} Notiz nach „Privat“ verschoben",
+      "movedCount_other": "{{count}} Notizen nach „Privat“ verschoben",
+      "moveFailed": "Diese Notiz konnte nicht verschoben werden",
+      "moveFolderFailed": "Diese Notizen konnten nicht verschoben werden",
+      "banner": "Diese Notiz ist noch keinem Konto zugeordnet.",
+      "notesHeading": "Notizen",
+      "summaryHeading": "KI-Zusammenfassung",
+      "transcriptHeading": "Transkript"
     },
     "folders": {
       "defaults": {
@@ -1692,13 +2291,19 @@
       },
       "soon": "Demnächst",
       "folderName": "Ordnername",
+      "topLevel": "Oberste Ebene",
       "couldNotCreate": "Ordner konnte nicht erstellt werden",
       "couldNotRename": "Ordner konnte nicht umbenannt werden",
+      "couldNotMove": "Ordner konnte nicht verschoben werden",
       "couldNotDelete": "Ordner konnte nicht gelöscht werden",
       "deleteTitle": "Ordner löschen?",
       "deleteDescription": "Dadurch werden \"{{name}}\" und {{count}} enthaltene Notiz(en) dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
       "deleteDescriptionEmpty": "Dadurch wird \"{{name}}\" dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
-      "deleteConfirm": "Ordner und Notizen löschen"
+      "deleteDescriptionSubfolders": "Dadurch wird \"{{name}}\" dauerhaft gelöscht, einschließlich {{subfolders}} und {{notes}}. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "subfolderCount_one": "{{count}} Unterordner",
+      "subfolderCount_other": "{{count}} Unterordner",
+      "deleteConfirm": "Ordner und Notizen löschen",
+      "recordingInFolder": "„{{title}}“ in diesem Ordner wird gerade aufgenommen. Beende die Aufnahme und lösche den Ordner danach."
     },
     "list": {
       "title": "Notizen",
@@ -1732,7 +2337,9 @@
       "transcriptEmptyDescription": "Starte eine Aufnahme, und alles Gesagte erscheint hier.",
       "startRecording": "Aufnahme starten",
       "generateSummary": "KI-Zusammenfassung erstellen",
+      "generateWithTemplate": "Mit {{template}} erstellen",
       "startWriting": "Schreibe los...",
+      "tabToLeave": "Drücke Esc und danach Tab oder Umschalt+Tab, um den Editor zu verlassen.",
       "staleIndicator": "Der Inhalt hat sich seit der Verbesserung geändert",
       "transcript": "Transkript",
       "notes": "Ihre Notizen",
@@ -1766,7 +2373,125 @@
         "taskList": "Checkliste",
         "blockquote": "Zitat",
         "table": "Tabelle einfügen"
-      }
+      },
+      "blocks": {
+        "groups": {
+          "basic": "Grundlagen",
+          "blocks": "Blöcke",
+          "style": "Stil",
+          "tools": "Werkzeuge"
+        },
+        "slash": {
+          "heading": "Überschrift {{level}}",
+          "bulletList": "Aufzählung",
+          "orderedList": "Nummerierte Liste",
+          "taskList": "Aufgabe mit Kästchen",
+          "quote": "Zitat",
+          "divider": "Trennlinie",
+          "table": "Tabelle",
+          "codeBlock": "Codeblock",
+          "codeHint": "Syntaxfarben",
+          "noteLink": "Notiz verlinken",
+          "noteLinkHint": "oder [[ tippen",
+          "toggle": "Aufklappbereich",
+          "callout": "Hinweisbox: {{type}}",
+          "toc": "Inhaltsverzeichnis",
+          "mathBlock": "Formelblock",
+          "inlineMath": "Formel im Text",
+          "inlineMathHint": "oder $$x^2$$ tippen",
+          "emoji": "Emoji",
+          "emojiHint": "oder :smile: tippen",
+          "highlight": "Hervorheben",
+          "subscript": "Tiefgestellt",
+          "superscript": "Hochgestellt",
+          "color": "Textfarbe: {{name}}",
+          "font": "Schrift: {{name}}",
+          "ruby": "Ruby-Annotation",
+          "rubyHint": "Lesung über dem Text",
+          "align": "Ausrichten: {{dir}}",
+          "find": "Suchen und ersetzen",
+          "invisible": "Unsichtbare Zeichen ein-/ausblenden"
+        },
+        "callout": {
+          "note": "Hinweis",
+          "tip": "Tipp",
+          "important": "Wichtig",
+          "warning": "Warnung",
+          "caution": "Vorsicht"
+        },
+        "colors": {
+          "default": "Standard",
+          "red": "Rot",
+          "orange": "Orange",
+          "yellow": "Gelb",
+          "green": "Grün",
+          "blue": "Blau",
+          "purple": "Lila",
+          "gray": "Grau"
+        },
+        "fonts": {
+          "default": "Standard",
+          "serif": "Serifen",
+          "monospace": "Festbreite"
+        },
+        "align": {
+          "left": "Links",
+          "center": "Zentriert",
+          "right": "Rechts",
+          "justify": "Blocksatz"
+        },
+        "prompt": {
+          "latexBlock": "LaTeX, z. B. \\sum_{i=1}^n x_i",
+          "latexInline": "LaTeX, z. B. x^2",
+          "emoji": "Emoji-Name, z. B. rocket",
+          "reading": "Lesung, z. B. かんじ",
+          "textReading": "Text|Lesung, z. B. 漢字|かんじ",
+          "apply": "Eingabe zum Übernehmen · Esc zum Abbrechen",
+          "mathEdit": "Eingabe zum Speichern · Esc zum Abbrechen · leer löscht"
+        },
+        "toolbar": {
+          "highlight": "Hervorheben",
+          "subscript": "Tiefgestellt",
+          "superscript": "Hochgestellt",
+          "color": "Textfarbe",
+          "font": "Schrift",
+          "alignment": "Ausrichtung",
+          "ruby": "Ruby-Text (Lesung über den Zeichen)"
+        },
+        "find": {
+          "find": "Suchen",
+          "replace": "Ersetzen",
+          "all": "Alle",
+          "previous": "Zurück",
+          "next": "Weiter",
+          "matchCase": "Groß-/Kleinschreibung",
+          "close": "Schließen"
+        },
+        "link": {
+          "header": "Notiz verlinken",
+          "empty": "Notiztitel eingeben…",
+          "create": "Auf „{{title}}“ verlinken (noch keine Notiz)",
+          "open": "„{{title}}“ öffnen",
+          "missing": "Keine Notiz mit dem Titel „{{title}}“"
+        },
+        "backlinks": {
+          "label": "Verlinkt von",
+          "more": "+{{count}} weitere",
+          "untitled": "Ohne Titel"
+        },
+        "toc": {
+          "title": "Inhalt",
+          "empty": "Füge Überschriften hinzu, um das Inhaltsverzeichnis zu erstellen."
+        }
+      },
+      "lostNoteCopy": {
+        "title": "Deine letzten Änderungen sind in einer neuen Notiz",
+        "description": "„{{title}}“ wurde gelöscht, bevor sie gespeichert waren. Sie wurden deshalb in einer neuen Notiz in „Privat“ gespeichert.",
+        "open": "Notiz öffnen"
+      },
+      "muteMic": "Mikrofon stummschalten",
+      "unmuteMic": "Mikrofon einschalten",
+      "micMuted": "Mikrofon stummgeschaltet"
     },
     "participants": {
       "attendee": "Teilnehmer",
@@ -1775,6 +2500,25 @@
       "addPlaceholder": "Teilnehmer hinzufügen...",
       "typeEmail": "E-Mail eingeben zum Hinzufügen...",
       "me": "(ich)"
+    },
+    "eventLink": {
+      "selectEvent": "Kalenderereignis auswählen",
+      "searchPlaceholder": "Ereignis suchen…",
+      "back": "Zurück",
+      "removeEvent": "Kalenderereignis entfernen",
+      "allDay": "Ganztägig",
+      "noEventsOnDay": "Keine Ereignisse an diesem Tag",
+      "searchOtherDays": "Suchen, um Ereignisse an anderen Tagen zu finden",
+      "outsideWindow": "Nur Ereignisse der letzten {{days}} Tage können verknüpft werden",
+      "noResults": "Keine passenden Ereignisse",
+      "noCalendar": "Verbinde unter Integrationen einen Kalender, um Ereignisse zu verknüpfen",
+      "loadFailed": "Kalenderereignisse konnten nicht geladen werden",
+      "join": "Beitreten",
+      "calendar": "Kalender",
+      "openInGoogle": "In Google Calendar öffnen",
+      "openInOutlook": "In Outlook öffnen",
+      "linkedEvent": "Kalenderereignis",
+      "unavailable": "Dieses Ereignis ist auf diesem Gerät in keinem deiner Kalender"
     },
     "upload": {
       "title": "Audio hochladen",
@@ -1840,7 +2584,8 @@
       "urlFileTooLarge": "Die Datei ist zu groß zum Herunterladen. Die maximale Größe beträgt 500 MB.",
       "urlYoutubeBlocked": "YouTube blockiert Downloads aus Ihrem Netzwerk vorübergehend. Versuchen Sie es später erneut.",
       "customEndpointInvalid": "Benutzerdefinierter Transkriptionsendpunkt ist nicht konfiguriert oder ungültig. Aktualisieren Sie ihn in den Einstellungen.",
-      "streamingOnlyProvider": "Dieser Anbieter unterstützt nur Live-Transkription. Wähle für Datei-Uploads und Wiederholungen einen anderen Anbieter."
+      "streamingOnlyProvider": "Dieser Anbieter unterstützt nur Live-Transkription. Wähle für Datei-Uploads und Wiederholungen einen anderen Anbieter.",
+      "disabledByOrg": "Das Hochladen von Audiodateien wurde von Ihrer Organisation deaktiviert."
     },
     "meeting": {
       "title": "Besprechungsnotizen",
@@ -1860,11 +2605,28 @@
       "systemAudioQuiet": {
         "title": "Meeting-Audio ist verstummt",
         "description": "Seit einigen Minuten war niemand zu hören. Falls das Gespräch noch läuft, prüfen Sie Ihr Audioausgabegerät."
+      },
+      "externalAttendeesBlocked": "An diesem Meeting nehmen Personen außerhalb Ihrer Organisation teil. Ihre Organisation erlaubt dafür keine Transkription.",
+      "externalAttendeesUnverifiable": "OpenWhispr konnte nicht alle Personen auf der Einladung überprüfen. Ihre Organisation erlaubt nur die Transkription interner Meetings.",
+      "externalAttendeesStopped": "Die Aufnahme wurde beendet, weil eine Person außerhalb Ihrer Organisation eingeladen ist. Sie können weiter Notizen machen.",
+      "internalAttendeesQuestion": "Gehören alle Personen in diesem Meeting zu Ihrer Organisation?",
+      "internalAttendeesConfirm": "Ja, starten",
+      "recordingDisabledByOrg": "Die Aufzeichnung von Besprechungen wurde von Ihrer Organisation deaktiviert.",
+      "stoppedSarvamKeyChanged": "Die Aufnahme wurde beendet, weil sich der Sarvam-API-Schlüssel geändert hat.",
+      "noteUnavailable": "Diese Notiz ist nicht mehr verfügbar, daher wurde die Aufnahme nicht gestartet.",
+      "stoppedAccountChanged": "Die Aufnahme wurde beendet, weil Sie sich abgemeldet oder das Konto gewechselt haben.",
+      "stoppedPolicyUnresolved": "Die Aufnahme wurde beendet, weil die Einstellungen Ihrer Organisation nicht geprüft werden konnten.",
+      "stoppedWorkspaceChanged": "Die Aufnahme wurde beendet, weil Sie den Workspace gewechselt haben.",
+      "recordingCopy": {
+        "title": "Aufnahme in eine neue Notiz verschoben",
+        "description": "„{{title}}“ wurde während der Aufnahme gelöscht. Das Transkript wird in einer neuen Notiz in „Privat“ gespeichert.",
+        "open": "Notiz öffnen"
       }
     },
     "meetingPill": {
       "returnToNote": "Zurück zur Aufnahme",
-      "waitingForMicrophone": "Warte auf Mikrofon"
+      "waitingForMicrophone": "Warte auf Mikrofon",
+      "micMuted": "Mikrofon stummgeschaltet"
     },
     "empty": {
       "title": "Noch keine Notizen hier",
@@ -1880,7 +2642,9 @@
       "addExisting": "Vorhandene hinzufügen",
       "addCount": "{{count}} Notizen hinzufügen",
       "noResults": "Keine passenden Notizen",
-      "noNotesAvailable": "Keine weiteren Notizen verfügbar"
+      "noNotesAvailable": "Keine weiteren Notizen verfügbar",
+      "notAdded_one": "{{count}} Notiz konnte nicht hinzugefügt werden",
+      "notAdded_other": "{{count}} Notizen konnten nicht hinzugefügt werden"
     },
     "context": {
       "moveToFolder": "In Ordner verschieben",
@@ -1889,6 +2653,7 @@
       "searchFolders": "Ordner suchen...",
       "noResults": "Keine Ordner gefunden",
       "newFolder": "Neuer Ordner",
+      "newSubfolder": "Neuer Unterordner",
       "showInFileManager": "Im {{manager}} anzeigen",
       "openInObsidian": "In Obsidian öffnen"
     },
@@ -1976,6 +2741,9 @@
         "actionFailed": "Aktion fehlgeschlagen",
         "noEndpoint": "Keine URL für den selbst gehosteten Server festgelegt. Konfigurieren Sie eine in den Einstellungen.",
         "outputTruncated": "Dem KI-Modell ging der Platz aus, bevor es fertig war. Die Notiz bleibt daher unverändert.",
+        "outputSpentThinking": "Das KI-Modell hat sein gesamtes Ausgabelimit mit Nachdenken verbraucht und keine Notizen geschrieben. Die Notiz bleibt daher unverändert. Aktivieren Sie unter Einstellungen → Sprachmodell → Notizformatierung „Denkausgabe deaktivieren“ oder wählen Sie ein Modell, das weniger nachdenkt, und versuchen Sie es erneut.",
+        "outputSpentThinkingDisabled": "Das KI-Modell hat sein gesamtes Ausgabelimit mit Nachdenken verbraucht und keine Notizen geschrieben, obwohl „Denkausgabe deaktivieren“ aktiv ist. Die Notiz bleibt daher unverändert. Wählen Sie unter Einstellungen → Sprachmodell → Notizformatierung ein anderes Modell.",
+        "outputSpentThinkingOtherModel": "Das KI-Modell hat sein gesamtes Ausgabelimit mit Nachdenken verbraucht und keine Notizen geschrieben. Die Notiz bleibt daher unverändert. Wählen Sie unter Einstellungen → Sprachmodell → Notizformatierung ein Modell, das weniger nachdenkt.",
         "nothingToSummarize": "Diese Notiz enthält noch nichts zum Zusammenfassen, daher bleibt die KI-Zusammenfassung unverändert.",
         "saveFailed": "Speichern nicht möglich. Prüfen Sie, dass nichts zu lang ist, und versuchen Sie es erneut."
       },
@@ -1989,6 +2757,11 @@
       "applied": "KI-Zusammenfassung mit {{name}} aktualisiert"
     },
     "templates": {
+      "defaultLabel": "Standardvorlage für Zusammenfassungen",
+      "defaultHint": "Diese Vorlage für die Zusammenfassungsschaltfläche nach einem Meeting verwenden.",
+      "defaultBadge": "Standard",
+      "saveBeforeDefault": "Speichere diese Vorlage, um sie als Standard festzulegen.",
+      "defaultSaveFailed": "Die Standardvorlage konnte nicht aktualisiert werden. Versuche es erneut.",
       "tab": "Vorlagen",
       "managerTitle": "Vorlagen & Aktionen",
       "manage": "Vorlagen verwalten...",
@@ -2039,6 +2812,7 @@
     },
     "speaker": {
       "you": "Du",
+      "noteTaker": "Protokollant",
       "them": "Gegenüber",
       "unknown": "Unbekannter Sprecher",
       "label": "Sprecher {{n}}",
@@ -2066,6 +2840,7 @@
         "finalizing": "Sprecher werden finalisiert…",
         "justYou": "Nur du",
         "assumedHint": "Standard: 2 — bei Bedarf anpassen",
+        "assumedHintAuto": "Standard: 2 — weitere werden automatisch erkannt",
         "speakersLabel": "Sprecher",
         "labelToggle": "Sprecher beschriften",
         "toggleAria": "Sprechererkennung für diese Aufnahme umschalten",
@@ -2094,6 +2869,7 @@
         "folders_one": "{{count}} Ordner",
         "folders_other": "{{count}} Ordner"
       },
+      "subfolders": "Unterordner",
       "banner": {
         "title": {
           "private": "Dein privater Space"
@@ -2116,6 +2892,16 @@
       "applied": "Der Assistent hat „{{title}}“ aktualisiert",
       "changed": "Diese Notiz wurde nach der Änderung des Assistenten erneut geändert. Rückgängig ist nicht mehr verfügbar.",
       "failed": "Die Änderung konnte nicht rückgängig gemacht werden. Bitte versuche es erneut."
+    },
+    "folderMore": {
+      "more": "{{count}} weitere",
+      "search": "{{count}} Notizen in {{folder}} durchsuchen",
+      "newest": "Neueste zuerst",
+      "openFolder": "Ordner öffnen",
+      "empty": "Keine passenden Notizen",
+      "loading": "Notizen werden geladen…",
+      "retry": "Notizen konnten nicht geladen werden. Erneut versuchen",
+      "results": "{{count}} von {{total}} Notizen"
     }
   },
   "dictionary": {
@@ -2134,6 +2920,9 @@
     "import": "Importieren",
     "yourDictionary": "Dein Wörterbuch",
     "promptLimitNotice": "Dein Wörterbuch umfasst {{chars}} Zeichen. Groq- und Whisper-Modelle lesen davon nur die letzten paar hundert Zeichen – eine kürzere Liste funktioniert dort besser. Andere Modelle erhalten die vollständige Liste.",
+    "openRouterIgnoredNotice": "OpenRouter gibt dein Wörterbuch nicht an seine Sprachmodelle weiter. Solange es für das Diktat ausgewählt ist, beeinflussen diese Wörter die Transkription daher nicht.",
+    "localModelIgnoredNotice": "{{model}} kann dein Wörterbuch nicht nutzen. Solange es für das Diktat ausgewählt ist, beeinflussen diese Wörter die Transkription daher nicht. Die KI-Bereinigung berücksichtigt sie weiterhin, wenn sie aktiviert ist.",
+    "localModelHotwordsLimitNotice": "{{model}} nutzt bis zu {{limit}} Wörterbucheinträge als Hinweise für die Transkription. Persönliche Einträge haben Vorrang, gefolgt von Einträgen aus deinen Teamspaces und dann aus deinem Arbeitsbereich.",
     "exportDictionary": "Wörterbuch exportieren",
     "exportFailed": "Export fehlgeschlagen",
     "editWord": "{{word}} bearbeiten",
@@ -2150,6 +2939,7 @@
       "triggerPlaceholder": "z. B. mein Kalender",
       "replacementLabel": "Ersetzung",
       "replacementPlaceholder": "Text, der beim Sprechen des Auslösers eingefügt wird …",
+      "variablesLabel": "Einfügen",
       "create": "Snippet erstellen",
       "duplicate": "Ein Snippet mit diesem Auslöser existiert bereits",
       "emptyTitle": "Sag es nur",
@@ -2167,7 +2957,180 @@
     "emptyTitle": "Füge Wörter zu deinem Wörterbuch hinzu",
     "emptyDescription": "Füge Wörter hinzu, die {{agentName}} immer richtig erkennen soll: Namen, Tools, Abkürzungen.",
     "addFirstWord": "Füge dein erstes Wort hinzu",
-    "agentDefault": "Standardmäßig enthalten"
+    "importList": "Liste importieren",
+    "importMenu": "Importieren",
+    "importFromDragon": "Aus Dragon importieren",
+    "dragonImport": {
+      "title": "Aus Dragon importieren",
+      "found_one": "{{count}} Wort in {{fileName}} gefunden.",
+      "found_other": "{{count}} Wörter in {{fileName}} gefunden.",
+      "alreadyPresent": "Bereits in deinem Wörterbuch, daher übersprungen: {{count}}.",
+      "nothingNew": "Jedes Wort in dieser Datei ist bereits in deinem Wörterbuch.",
+      "unreadable": "Zeilen, die nicht gelesen werden konnten, daher übersprungen: {{count}}.",
+      "tooLong": "Wörter mit mehr als {{max}} Zeichen, daher übersprungen: {{count}}.",
+      "overLimit": "Dein Wörterbuch fasst bis zu {{max}} Wörter, daher nicht importiert: {{count}}.",
+      "propertiesIgnored": "Formatierungseigenschaften aus Dragon werden nicht importiert.",
+      "confirm_one": "{{count}} Wort importieren",
+      "confirm_other": "{{count}} Wörter importieren",
+      "done_one": "{{count}} Wort aus Dragon importiert",
+      "done_other": "{{count}} Wörter aus Dragon importiert",
+      "failedTitle": "Import fehlgeschlagen",
+      "error": {
+        "emptyFile": "In dieser Datei wurden keine Wörter gefunden.",
+        "unsupportedXml": "Das sieht nicht nach einem Export aus Dragon für Windows aus. Wähle in Dragon „Vocabulary → Export custom word and phrase list“ und speichere als TXT.",
+        "fileTooLarge": "Diese Datei ist zu groß für eine Dragon-Wortliste.",
+        "generic": "Diese Datei konnte nicht gelesen werden."
+      }
+    },
+    "agentDefault": "Standardmäßig enthalten",
+    "shared": {
+      "allWords": "Alle Wörter",
+      "personal": "Persönlich",
+      "group": "Geteilt",
+      "allShared": "Alle",
+      "everyoneAt": "Alle bei {{workspace}}",
+      "hidden": "Ausgeblendet",
+      "add": {
+        "placeholder": "Wörter durch Kommas getrennt hinzufügen",
+        "to": "zu {{list}}",
+        "chooseList": "Liste zum Hinzufügen wählen",
+        "hiddenForYou": "In {{list}} für dich ausgeblendet",
+        "notAdded_one": "{{count}} Wort wurde nicht hinzugefügt: {{words}}",
+        "notAdded_other": "{{count}} Wörter wurden nicht hinzugefügt: {{words}}"
+      },
+      "alreadyIn": "Bereits in {{list}}",
+      "importTo": "In {{list}} importieren",
+      "actions": {
+        "share": "Teilen",
+        "edit": "Bearbeiten",
+        "delete": "Löschen",
+        "hide": "Für mich ausblenden",
+        "deleteForEveryone": "Für alle löschen",
+        "unhide": "Einblenden",
+        "shareWord": "{{word}} teilen",
+        "deleteWord": "{{word}} löschen",
+        "hideWord": "{{word}} für mich ausblenden",
+        "deleteForEveryoneWord": "{{word}} für alle löschen",
+        "unhideWord": "{{word}} einblenden"
+      },
+      "attribution": {
+        "you": "Du",
+        "former": "Ehemaliges Mitglied"
+      },
+      "toolbar": {
+        "search": "Suchen",
+        "searchPlaceholder": "Diese Liste durchsuchen",
+        "closeSearch": "Suche schließen",
+        "sort": "Sortieren",
+        "sync": "Jetzt synchronisieren",
+        "syncedAgo": "Vor {{time}} synchronisiert",
+        "syncedJustNow": "Gerade synchronisiert",
+        "notSynced": "Noch nicht synchronisiert"
+      },
+      "sort": {
+        "az": "A–Z",
+        "za": "Z–A",
+        "newest": "Neueste zuerst",
+        "oldest": "Älteste zuerst"
+      },
+      "memberCount_one": "{{count}} Mitglied",
+      "memberCount_other": "{{count}} Mitglieder",
+      "emptyList": "Noch keine Wörter in {{list}}",
+      "allHiddenList": "Alle Wörter in {{list}} sind für dich ausgeblendet",
+      "noMatches": "Keine Wörter passen zu „{{query}}“",
+      "deletedForEveryone": "„{{word}}“ für alle gelöscht",
+      "undo": "Rückgängig",
+      "errors": {
+        "generic": "{{list}} konnte nicht aktualisiert werden. Versuche es erneut.",
+        "listFull": "{{list}} ist voll",
+        "planRequired": "Geteilte Wörterbücher brauchen Business, daher wurde {{list}} nicht geändert",
+        "ssoRequired": "Melde dich mit dem SSO deines Unternehmens an, um {{list}} zu ändern",
+        "notMember": "Du hast keinen Zugriff mehr auf {{list}}",
+        "invalid": "{{list}} nimmt nur kurze Begriffe auf: höchstens 64 Zeichen und 6 Wörter, ohne Kommas, Satzzeichen oder Zeichen wie < > { } [ ] ` |",
+        "recentlyDeleted": "Dieses Wort wurde gerade aus {{list}} gelöscht. Füge es stattdessen erneut hinzu."
+      },
+      "deleteOneTitle": "„{{word}}“ löschen?",
+      "deleteDescription": "Das gilt für alle in {{list}}.",
+      "deleteManyTitle_one": "{{count}} Wort löschen?",
+      "deleteManyTitle_other": "{{count}} Wörter löschen?",
+      "deletedManyForEveryone_one": "{{count}} Wort für alle gelöscht",
+      "deletedManyForEveryone_other": "{{count}} Wörter für alle gelöscht",
+      "deletedPersonalMany_one": "{{count}} Wort gelöscht",
+      "deletedPersonalMany_other": "{{count}} Wörter gelöscht",
+      "selection": {
+        "count_one": "{{count}} ausgewählt",
+        "count_other": "{{count}} ausgewählt",
+        "selectAll": "Alle {{total}} auswählen",
+        "shareWith": "Teilen mit…",
+        "clear": "Auswahl aufheben",
+        "selectWord": "{{word}} auswählen",
+        "label": "Ausgewählte Wörter"
+      },
+      "share": {
+        "titleOne": "„{{word}}“ teilen mit",
+        "titleMany_one": "{{count}} Wort teilen mit",
+        "titleMany_other": "{{count}} Wörter teilen mit",
+        "alreadyShared": "Bereits geteilt",
+        "movesOutOne": "Verschiebt es aus Persönlich",
+        "movesOutMany": "Verschiebt sie aus Persönlich",
+        "partial_one": "{{moved}} von {{total}} Wörtern geteilt. {{count}} wurde nicht geteilt.",
+        "partial_other": "{{moved}} von {{total}} Wörtern geteilt. {{count}} wurden nicht geteilt.",
+        "reasons": {
+          "personalChanged": "Ein Wort wurde auf einem anderen Gerät geändert. Versuche es erneut.",
+          "network": "Prüfe deine Verbindung und versuche es erneut.",
+          "aListFull": "Eine Liste ist voll"
+        }
+      },
+      "locked": {
+        "noWorkspace": "Geteilte Wörterbücher sind in Business enthalten. Teile Fachbegriffe, Produktnamen und Abkürzungen deines Teams mit allen.",
+        "upgradeAdmin": "Geteilte Wörterbücher sind in Business enthalten. Upgrade {{workspace}}, damit alle dieselben Wörter bekommen.",
+        "upgradeMember": "Geteilte Wörterbücher sind in Business enthalten. Bitte einen Admin, {{workspace}} upzugraden.",
+        "paused_one": "Das {{count}} geteilte Wort von {{workspace}} ist pausiert. Upgrade auf Business, um es wieder beim Diktieren zu nutzen.",
+        "paused_other": "Die {{count}} geteilten Wörter von {{workspace}} sind pausiert. Upgrade auf Business, um sie wieder beim Diktieren zu nutzen.",
+        "workspaceTitle": "Alle in deinem Workspace",
+        "workspaceDescription": "Wörter für das ganze Unternehmen",
+        "spaceTitle": "Eine Liste pro Space",
+        "spaceDescription": "Wörter, die nur ein Team braucht",
+        "wordCount_one": "{{count}} Wort",
+        "wordCount_other": "{{count}} Wörter",
+        "lockLabel": "In Business enthalten",
+        "ssoRequired": "{{workspace}} verlangt das SSO des Unternehmens. Melde dich ab und mit SSO wieder an, um die geteilten Wörter zu nutzen.",
+        "noAccess": "Du hast keinen Zugriff mehr auf die geteilten Wörter von {{workspace}}. Frag einen Admin, falls das ein Fehler ist.",
+        "pausedMember_one": "Das {{count}} geteilte Wort von {{workspace}} ist pausiert. Bitte einen Admin oder Inhaber, auf Business upzugraden, um es wieder beim Diktieren zu nutzen.",
+        "pausedMember_other": "Die {{count}} geteilten Wörter von {{workspace}} sind pausiert. Bitte einen Admin oder Inhaber, auf Business upzugraden, um sie wieder beim Diktieren zu nutzen."
+      },
+      "empty": {
+        "body": "Füge die Begriffe hinzu, die dieses Team verwendet, oder teile einige aus deiner persönlichen Liste. Alle in {{list}} ({{count}}) bekommen sie.",
+        "import": "Liste importieren",
+        "shareFromPersonal": "Aus Persönlich teilen"
+      },
+      "arrival": {
+        "title_one": "{{count}} Teamwort hinzugefügt",
+        "title_other": "{{count}} Teamwörter hinzugefügt",
+        "description": "Die gemeinsamen Wörter von {{workspace}} gelten jetzt für dein Diktat und deine Meeting-Notizen.",
+        "descriptionNoWorkspace": "Die gemeinsamen Wörter deines Teams gelten jetzt für dein Diktat und deine Meeting-Notizen.",
+        "viewWords": "Wörter ansehen"
+      },
+      "lockedEntry": "Gesperrt",
+      "notTermLike": "Geteilte Listen nehmen nur kurze Begriffe auf: höchstens 64 Zeichen und 6 Wörter, ohne Kommas, Satzzeichen, Zeichen wie < > { } [ ] ` | oder unsichtbare Zeichen",
+      "notUsed": "Nicht beim Diktieren genutzt",
+      "notUsedTooltip": "Beim Diktieren werden geteilte Wörter mit mehr als 64 Zeichen oder 6 Wörtern ausgelassen, ebenso solche mit Kommas, Satzzeichen, Zeichen wie < > { } [ ] ` | oder unsichtbaren Zeichen",
+      "badgeMore": "{{list}} +{{extra}}",
+      "skipped_one": "{{count}} Wort wurde ausgelassen: {{words}}",
+      "skipped_other": "{{count}} Wörter wurden ausgelassen: {{words}}",
+      "partial": {
+        "add_one": "{{applied}} von {{total}} Wörtern zu {{list}} hinzugefügt. {{count}} wurde nicht hinzugefügt.",
+        "add_other": "{{applied}} von {{total}} Wörtern zu {{list}} hinzugefügt. {{count}} wurden nicht hinzugefügt.",
+        "hide_one": "{{applied}} von {{total}} Wörtern für dich ausgeblendet. {{count}} wurde nicht ausgeblendet.",
+        "hide_other": "{{applied}} von {{total}} Wörtern für dich ausgeblendet. {{count}} wurden nicht ausgeblendet.",
+        "unhide_one": "{{applied}} von {{total}} Wörtern wieder eingeblendet. {{count}} ist noch ausgeblendet.",
+        "unhide_other": "{{applied}} von {{total}} Wörtern wieder eingeblendet. {{count}} sind noch ausgeblendet.",
+        "delete_one": "{{applied}} von {{total}} Wörtern für alle gelöscht. {{count}} wurde nicht gelöscht.",
+        "delete_other": "{{applied}} von {{total}} Wörtern für alle gelöscht. {{count}} wurden nicht gelöscht."
+      },
+      "hiddenWord": "„{{word}}“ für dich ausgeblendet",
+      "stillIn": "„{{word}}“ ist noch in {{list}}"
+    }
   },
   "support": {
     "documentation": "Dokumentation",
@@ -2198,6 +3161,12 @@
     "active": "GPU-Beschleunigung aktiv",
     "ready": "GPU-Beschleunigung bereit",
     "activating": "GPU wird aktiviert...",
+    "activeBackend": "{{backend}}-Beschleunigung aktiv",
+    "readyBackend": "{{backend}}-Beschleunigung bereit",
+    "activatingBackend": "{{backend}} wird aktiviert...",
+    "enableBackend": "{{backend}} aktivieren",
+    "cudaDescription": "CUDA-Beschleunigung für unterstützte NVIDIA-GPUs. Erfordert einen aktuellen kompatiblen NVIDIA-Treiber.",
+    "vulkanDescription": "Vulkan-Beschleunigung für kompatible AMD-, Intel- und NVIDIA-GPUs.",
     "activationFailed": "GPU-Beschleunigung nicht verfügbar",
     "activationFailedDescription": "OpenWhispr verwendet die CPU-Transkription.",
     "reasoningActivationFailedDescription": "OpenWhispr verwendet die CPU-Verarbeitung.",
@@ -2215,6 +3184,9 @@
       "hotkeyChanged": {
         "title": "Tastenkombination geändert",
         "description": "\"{{original}}\" war nicht verfügbar. Stattdessen wird \"{{fallback}}\" verwendet. Du kannst dies in den Einstellungen ändern."
+      },
+      "keyListenerBlocked": {
+        "title": "Tasten-Listener blockiert"
       },
       "hotkeyUnavailable": {
         "title": "Tastenkombination nicht verfügbar",
@@ -2351,8 +3323,114 @@
       "get_noteStatus": "Notiz wird gelesen...",
       "create_noteStatus": "Notiz wird erstellt...",
       "update_noteStatus": "Notiz wird aktualisiert...",
+      "load_skillStatus": "Skill wird geladen…",
+      "propose_skillStatus": "Skill wird vorbereitet…",
+      "update_skillStatus": "Änderung wird vorbereitet…",
       "copiedToClipboard": "In die Zwischenablage kopiert",
-      "openNote": "Notiz öffnen"
+      "openNote": "Notiz öffnen",
+      "load_skillName": "Skill laden",
+      "propose_skillName": "Skill vorschlagen",
+      "update_skillName": "Skill aktualisieren",
+      "ask_userName": "Frage",
+      "ask_userStatus": "Frage dich...",
+      "request_connectionName": "Verbindung",
+      "request_connectionStatus": "Bitte um Verbindung...",
+      "request_accessName": "Zugriff",
+      "request_accessStatus": "Bitte um Zugriff...",
+      "look_at_screenName": "Bildschirm ansehen",
+      "look_at_screenStatus": "Bildschirm wird angesehen...",
+      "request_api_keyName": "API-Schlüssel",
+      "request_api_keyStatus": "Bitte um einen API-Schlüssel...",
+      "open_settingsName": "Einstellungen",
+      "open_settingsStatus": "Verweise auf die Einstellungen...",
+      "salesforce_search_recordsName": "Salesforce durchsuchen",
+      "salesforce_search_recordsStatus": "Salesforce wird durchsucht…",
+      "salesforce_get_recordName": "Salesforce-Datensatz",
+      "salesforce_get_recordStatus": "Salesforce-Datensatz wird gelesen…",
+      "salesforce_describe_fieldsName": "Opportunity-Felder",
+      "salesforce_describe_fieldsStatus": "Opportunity-Felder werden gelesen…",
+      "salesforce_get_briefingName": "Kundenbriefing",
+      "salesforce_get_briefingStatus": "Kundenbriefing wird vorbereitet…",
+      "salesforce_export_conversationName": "Salesforce-Aktivität",
+      "salesforce_export_conversationStatus": "Salesforce-Aktivität wird vorbereitet…",
+      "salesforce_update_fieldsName": "Salesforce-Feldänderungen",
+      "salesforce_update_fieldsStatus": "Salesforce-Feldänderungen werden vorbereitet…",
+      "salesforce_present_briefingName": "Briefing-Ergebnisse",
+      "salesforce_present_briefingStatus": "Belege für das Briefing werden ausgewählt…"
+    },
+    "turn": {
+      "reasoning": "Gedankengang",
+      "stopped": "Angehalten",
+      "stepLimit": "Nach der maximalen Anzahl von Schritten pausiert.",
+      "continue": "Fortfahren",
+      "continueMessage": "Mach weiter",
+      "failed": "Diese Antwort ist fehlgeschlagen.",
+      "unbackedClaim": "Nicht erledigt: Für das, was diese Antwort als erledigt angibt, wurde nichts ausgeführt."
+    },
+    "interactions": {
+      "notNow": "Nicht jetzt",
+      "cancel": "Abbrechen",
+      "questions": {
+        "recommended": "{{label}} (Empfohlen)",
+        "submit": "Absenden",
+        "placeholder": "Antwort eingeben…",
+        "previous": "Vorherige Frage",
+        "next": "Nächste Frage",
+        "position": "{{current}}/{{total}}",
+        "continue": "Weiter",
+        "typedAnswer": "Deine Antwort: {{answer}}"
+      },
+      "connection": {
+        "title": "{{name}} verbinden",
+        "connect": "{{name}} verbinden",
+        "connecting": "Schließe die Verbindung im Browser ab…",
+        "failed": "Verbindung fehlgeschlagen. Versuche es erneut.",
+        "permissionDenied": "Der Kalenderzugriff wurde verweigert. Erlaube ihn in den Systemeinstellungen und versuche es erneut.",
+        "calendarTitle": "Kalender verbinden",
+        "yes": "Ja",
+        "reasons": {
+          "gmail": "Ich kann die E-Mail über dein Gmail senden.",
+          "slack": "Ich kann die Nachricht für dich in Slack posten.",
+          "linear": "Ich kann Linear-Issues für dich finden und anlegen.",
+          "github": "Ich kann GitHub-Issues für dich finden und anlegen.",
+          "calendar": "Ich kann deine Verfügbarkeit prüfen und Zeiten vorschlagen.",
+          "salesforce": "Ich kann Salesforce-Datensätze lesen und geprüfte Besprechungsnotizen darin speichern."
+        }
+      },
+      "access": {
+        "screen": "Zugriff auf deinen Bildschirm erlauben?",
+        "allow": "Erlauben",
+        "capturing": "Wird aufgenommen…"
+      },
+      "apiKey": {
+        "title": "Deinen {{provider}}-API-Schlüssel hinzufügen",
+        "placeholder": "Hier einfügen oder eingeben",
+        "save": "Speichern",
+        "label": "{{provider}}-API-Schlüssel",
+        "saved": "{{provider}}-Schlüssel gespeichert"
+      },
+      "settings": {
+        "done": "Fertig",
+        "technicalDetails": "Technische Details",
+        "checking": "Wird geprüft…"
+      },
+      "status": {
+        "answered": "Beantwortet",
+        "connected": "{{name}} verbunden",
+        "granted": "Bildschirm geteilt",
+        "declined": "Nicht erlaubt",
+        "saved": "API-Schlüssel gespeichert",
+        "done": "Zurück aus den Einstellungen",
+        "cancelled": "Verworfen",
+        "notAnswered": "Nicht beantwortet",
+        "invalid": "Die Frage konnte nicht angezeigt werden"
+      },
+      "followUp": {
+        "connected": "Ich habe {{name}} verbunden.",
+        "granted": "Ich habe den Zugriff auf meinen Bildschirm erlaubt.",
+        "saved": "Ich habe meinen {{provider}}-API-Schlüssel gespeichert.",
+        "done": "Ich bin in den Einstellungen fertig."
+      }
     }
   },
   "assistant": {
@@ -2376,6 +3454,67 @@
       },
       "toolFallback": "Werkzeug"
     }
+  },
+  "agentWindow": {
+    "title": "Assistent",
+    "actions": {
+      "expand": "Erweitern",
+      "collapse": "Minimieren",
+      "speak": "Sprechen",
+      "type": "Tippen",
+      "stop": "Stopp",
+      "close": "Schließen",
+      "regenerate": "Neu generieren",
+      "readAloud": "Vorlesen",
+      "stopReading": "Vorlesen beenden"
+    },
+    "notices": {
+      "nothingHeard": "Nichts verstanden",
+      "transcriptionFailed": "Transkription fehlgeschlagen",
+      "micUnavailable": "Mikrofon nicht verfügbar",
+      "regenerateFailed": "Antwort konnte nicht neu generiert werden",
+      "dictationActive": "Das Diktat nutzt das Mikrofon",
+      "answerAgain": "Diese Frage erneut beantworten"
+    },
+    "composer": {
+      "placeholder": "Frage diktieren oder eintippen…",
+      "followUpPlaceholder": "Rückfrage stellen…",
+      "answerPlaceholder": "Hier antworten…",
+      "cardPlaceholder": "Auf der Karte oben antworten…"
+    },
+    "empty": {
+      "title": "Wobei kann ich helfen?",
+      "description": "Gib deine Anfrage unten ein."
+    },
+    "selectedContext": {
+      "title": "Ausgewählter Kontext",
+      "remove": "Ausgewählten Kontext entfernen",
+      "fromAnswer": "Aus der Antwort: „{{text}}“",
+      "fromOtherApp": "Aus einer anderen App: „{{text}}“"
+    },
+    "selectionHint": "Text auswählen, um nachzufragen oder abzuzweigen",
+    "selectionToolbar": "Ausgewählter Text",
+    "followUp": "Nachfragen",
+    "forkFromHere": "Hier abzweigen",
+    "chats": {
+      "title": "Chats",
+      "switch": "Chat wechseln",
+      "new": "Neuer Chat",
+      "empty": "Noch keine Chats",
+      "untitled": "Unbenannter Chat",
+      "fork": "Abgezweigt"
+    },
+    "progress": {
+      "callingTools_one": "Rufe {{count}} Tool auf…",
+      "callingTools_other": "Rufe {{count}} Tools auf…",
+      "checkingAnswers": "Prüfe die Antworten…",
+      "reasoning": "Denkt nach…",
+      "reasonedFor": "{{duration}} nachgedacht",
+      "workedFor": "{{duration}} gearbeitet",
+      "steps_one": "{{count}} Schritt",
+      "steps_other": "{{count}} Schritte"
+    },
+    "waitingForAnswer": "Warte auf Antwort"
   },
   "integrations": {
     "title": "Integrationen",
@@ -2423,7 +3562,8 @@
       },
       "sections": {
         "calendars": "Kalender",
-        "cli": "Kommandozeile"
+        "cli": "Kommandozeile",
+        "skills": "Skills"
       },
       "docs": "Integrations-Doku"
     },
@@ -2432,6 +3572,233 @@
       "title": "Systemaudio-Berechtigung erforderlich",
       "description": "Zum Transkribieren von Meetings benötigt OpenWhispr die Systemaudio-Berechtigung, um den Ton anderer Teilnehmer aufzunehmen. Wir nehmen Ihren Bildschirm nie auf. Sie werden zu den Systemeinstellungen weitergeleitet, um diese zu aktivieren.",
       "openSettings": "Systemeinstellungen öffnen"
+    },
+    "apiAccessDisabled": "Ihre Organisation hat den Zugriff auf die API und MCP deaktiviert."
+  },
+  "skills": {
+    "pane": {
+      "description": "Bring dem Assistenten deine Abläufe einmal bei. Er nutzt sie, wann immer sie passen.",
+      "search": "Skills durchsuchen",
+      "manage": "Skills verwalten",
+      "add": "Hinzufügen",
+      "addMenu": {
+        "createWithAssistant": "Mit dem Assistenten erstellen",
+        "create": "Skill erstellen",
+        "upload": "Skill hochladen"
+      },
+      "installed": "Installiert",
+      "recommended": "Empfohlen",
+      "seeOne": "{{first}} anzeigen",
+      "seeTwo": "{{first}} und {{second}} anzeigen",
+      "seeMore_one": "{{first}}, {{second}} und {{count}} weiteren anzeigen",
+      "seeMore_other": "{{first}}, {{second}} und {{count}} weitere anzeigen",
+      "noMatches": "Keine installierten Skills passen zu „{{query}}“.",
+      "stateOn": "an",
+      "stateOff": "aus",
+      "stateNeedsFix": "muss korrigiert werden",
+      "off": "Aus",
+      "needsFix": "Muss korrigiert werden",
+      "cardLabel": "{{name}}, {{state}}. Details öffnen",
+      "addRecommended": "{{name}} hinzufügen",
+      "empty": {
+        "title": "Noch keine Skills",
+        "description": "Erstelle einen mit dem Assistenten oder lade einen hoch, den du schon hast.",
+        "descriptionNoAssistant": "Lade einen hoch, den du schon hast, oder erstelle deinen eigenen."
+      }
+    },
+    "breadcrumb": {
+      "label": "Brotkrümelnavigation",
+      "root": "Skills"
+    },
+    "detail": {
+      "skillLabel": "Skill",
+      "toggle": "{{name}} ein- oder ausschalten",
+      "more": "Weitere Aktionen für {{name}}",
+      "files": "Dateien",
+      "copyFile": "{{path}} kopieren",
+      "neverRun": "OpenWhispr führt Skripte nie aus",
+      "uninstall": "Deinstallieren",
+      "uninstallConfirm": "{{name}} deinstallieren? Der Skill wird von diesem Computer entfernt.",
+      "uninstallConfirmSynced": "{{name}} deinstallieren? Der Skill wird von diesem Computer und deinen anderen Geräten entfernt.",
+      "problem": "Dieser Skill kann erst verwendet werden, wenn er korrigiert ist: {{reason}}",
+      "tryNow": "Jetzt ausprobieren"
+    },
+    "menu": {
+      "copyMarkdown": "Markdown kopieren",
+      "uninstall": "Deinstallieren"
+    },
+    "toasts": {
+      "added": "{{name}} hinzugefügt",
+      "created": "{{name}} erstellt",
+      "uploaded_one": "{{count}} Skill hochgeladen",
+      "uploaded_other": "{{count}} Skills hochgeladen",
+      "uninstalled": "{{name}} deinstalliert",
+      "removedFromComputer": "Von diesem Computer entfernt.",
+      "copiedMarkdown": "Markdown kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "revealFailed": "Ordner des Skills konnte nicht gefunden werden",
+      "writeFailed": "Skill konnte nicht gespeichert werden",
+      "writeFailedNoSpace": "Deine Festplatte ist voll.",
+      "writeFailedPermission": "OpenWhispr kann nicht in seinen Skills-Ordner schreiben.",
+      "loadFailed": "Deine Skills konnten nicht gelesen werden"
+    },
+    "manage": {
+      "title": "Skills verwalten",
+      "description": "Schalte Skills ein oder aus oder entferne die, die du nicht nutzt. Jeder wird auf diesem Computer gespeichert.",
+      "descriptionBackedUp": "Schalte Skills ein oder aus oder entferne die, die du nicht nutzt. Jeder wird auf diesem Computer gespeichert und per Cloud-Backup gesichert.",
+      "noMatches": "Keine Skills passen zu „{{query}}“.",
+      "none": "Noch keine Skills."
+    },
+    "upload": {
+      "title": "Skill hochladen",
+      "description": "Füge Skills hinzu, die du anderswo erstellt hast, etwa in Claude oder Codex.",
+      "crumb": "Skill hochladen",
+      "drop": "Skill-Dateien hierher ziehen oder durchsuchen",
+      "dropActive": "Zum Hinzufügen ablegen",
+      "several": "Du kannst mehrere auf einmal hinzufügen.",
+      "ruleMd": ".md-Dateien brauchen oben einen Namen und eine Beschreibung",
+      "ruleZip": ".zip- und .skill-Dateien brauchen eine SKILL.md darin",
+      "fileCount_one": "{{count}} Datei",
+      "fileCount_other": "{{count}} Dateien",
+      "ready": "Bereit",
+      "duplicate": "Du hast diesen Skill schon",
+      "replace": "Ersetzen",
+      "willReplace": "Ersetzt deinen aktuellen Skill",
+      "willReplaceCopy": "Wird statt der anderen Datei verwendet",
+      "alsoInUpload": "Eine andere Datei in diesem Upload enthält denselben Skill",
+      "skipped": "Übersprungen",
+      "undo": "Rückgängig",
+      "chooseFile": "Wähle eine Datei aus, um fortzufahren.",
+      "submit": "Hochladen",
+      "submitCount_one": "{{count}} Skill hochladen",
+      "submitCount_other": "{{count}} Skills hochladen"
+    },
+    "create": {
+      "title": "Skill erstellen",
+      "description": "Schreib ihn selbst. Der Assistent nutzt ihn immer, wenn eine Anfrage zur Beschreibung passt.",
+      "crumb": "Skill erstellen",
+      "name": "Name",
+      "namePlaceholder": "Wöchentlicher Statusbericht",
+      "nameMissing": "Gib einen Namen ein.",
+      "descriptionLabel": "Beschreibung",
+      "descriptionPlaceholder": "Was er tut und wann er genutzt wird. Zum Beispiel: Schreibt mein Wochen-Update aus den Notizen dieser Woche. Nutzen, wenn ich nach einem Wochen-Update frage.",
+      "descriptionHint": "Der Assistent liest das, um zu entscheiden, wann er den Skill nutzt.",
+      "descriptionMissing": "Füge eine Beschreibung hinzu, damit der Assistent weiß, wann er den Skill nutzen soll.",
+      "instructions": "Anweisungen",
+      "instructionsPlaceholder": "## Wann nutzen\nWenn ich nach meinem Wochen-Update frage.\n\n## Schritte\n1. Lies die Notizen dieser Woche.\n2. Ordne sie nach Erfolgen, Hindernissen und nächster Woche.\n\n## Ausgabeformat\nDrei kurze Listen.",
+      "instructionsMissing": "Füge die Anweisungen hinzu.",
+      "addFile": "Datei hinzufügen",
+      "filesTooLarge": "Die Dateien eines Skills dürfen zusammen höchstens 25 MB groß sein.",
+      "removeFile": "{{path}} entfernen",
+      "submit": "Erstellen",
+      "unsaved": "Du hast ungespeicherte Änderungen",
+      "keepEditing": "Weiter bearbeiten",
+      "discard": "Verwerfen",
+      "draftWithAssistant": "Mit dem Assistenten entwerfen"
+    },
+    "problems": {
+      "missingName": "Braucht oben einen Namen",
+      "missingDescription": "Braucht oben eine Beschreibung",
+      "frontmatterMissing": "Braucht oben einen Namen und eine Beschreibung",
+      "frontmatterInvalid": "Die Angaben oben können nicht gelesen werden",
+      "frontmatterNotMapping": "Die Angaben oben haben nicht das erwartete Format",
+      "nameFormat": "Der Name darf nur Kleinbuchstaben, Zahlen und einzelne Bindestriche enthalten",
+      "nameTooLong": "Der Name ist länger als 64 Zeichen",
+      "descriptionTooLong": "Die Beschreibung ist länger als {{max}} Zeichen",
+      "descriptionAngleBrackets": "Die Beschreibung darf kein < oder > enthalten",
+      "noSkillFile": "Darin ist keine SKILL.md",
+      "multipleSkillFiles": "Darin ist mehr als eine SKILL.md",
+      "skillFileTooDeep": "SKILL.md muss ganz oben oder in einem einzigen Ordner liegen",
+      "unsafePath": "Enthält einen Dateinamen oder Pfad, der nicht erlaubt ist",
+      "symlink": "Enthält einen Link auf eine andere Datei, was nicht erlaubt ist",
+      "tooLarge": "Ist größer als 25 MB",
+      "tooManyFiles": "Hat mehr als 500 Dateien",
+      "unsupportedFile": "Nur .md-, .zip- und .skill-Dateien können hinzugefügt werden",
+      "unreadableArchive": "Diese Datei kann nicht geöffnet werden",
+      "nameMismatch": "Der Name in SKILL.md passt nicht zu seinem Ordner",
+      "unreadable": "Die Dateien des Skills können nicht gelesen werden",
+      "skillFileNotUtf8": "SKILL.md muss als UTF-8-Text gespeichert sein",
+      "placeholder": "Ersetze zuerst den Platzhalter [TODO: …]",
+      "nameTaken": "Du hast schon einen Skill namens {{name}}"
+    },
+    "warnings": {
+      "folderRenamed": "Der Ordner wird passend zum Namen des Skills umbenannt",
+      "reservedWord": "Namen mit „claude“ oder „anthropic“ können nicht zu Claude hochgeladen werden",
+      "longBody": "Die Anweisungen haben mehr als 500 Zeilen, was den Assistenten verlangsamen kann",
+      "longDescription": "Die Beschreibung hat mehr als 300 Zeichen; kürzere werden zuverlässiger ausgewählt",
+      "unknownKeys": "Oben stehen zusätzliche Angaben, die OpenWhispr behält, aber nicht nutzt"
+    },
+    "recommended": {
+      "action-items-to-linear": {
+        "title": "Aufgaben nach Linear",
+        "description": "Zieht die Aufgaben aus einem Meeting und entwirft Linear-Issues, die ich freigebe. Nutzen nach einem Meeting, wenn ich nach den Aufgaben frage."
+      },
+      "meeting-summary-to-slack": {
+        "title": "Meeting-Zusammenfassung nach Slack",
+        "description": "Schreibt eine kurze Meeting-Zusammenfassung und entwirft eine Nachricht für einen Slack-Kanal. Nutzen, wenn ich eine Meeting-Zusammenfassung teilen möchte."
+      },
+      "one-on-one-prep": {
+        "title": "1:1-Vorbereitung",
+        "description": "Sammelt, was sich seit meinem letzten Einzelgespräch mit jemandem geändert hat. Nutzen, wenn ich mich auf ein 1:1 vorbereiten möchte."
+      },
+      "meeting-decisions": {
+        "title": "Meeting-Entscheidungen",
+        "description": "Findet die Entscheidungen in meinen Meeting-Notizen, jeweils mit Datum und Meeting. Nutzen, wenn ich frage, was wir entschieden haben."
+      }
+    },
+    "chat": {
+      "chipRemove": "{{name}} aus diesem Chat entfernen",
+      "placeholderWith": "Frag etwas – dieser Chat nutzt {{name}}",
+      "usingSkill": "Nutzt Skill · {{name}}",
+      "usingSkillFailed": "Skill konnte nicht genutzt werden · {{name}}",
+      "creatorName": "Skill-Ersteller",
+      "creatorOpening": "Was machst du immer wieder? Erzähl mir, wie es beim letzten Mal lief, oder wähle eine Notiz als Ausgangspunkt.",
+      "draftPrompt": "Hilf mir, diesen Skill fertigzustellen.\nName: {{name}}\nBeschreibung: {{description}}",
+      "draftInstructions": "Anweisungen bisher:\n{{instructions}}",
+      "draftFiles": "Hinzugefügte Dateien: {{files}}",
+      "noneYet": "(noch nichts)"
+    },
+    "approval": {
+      "createHeader": "Skill erstellen",
+      "newSkill": "Neuer Skill",
+      "replacesExisting": "Diesen Skill hast du schon. Beim Speichern wird er aktualisiert.",
+      "replacesExistingTurnsOn": "Diesen Skill hast du schon. Beim Speichern wird er aktualisiert und eingeschaltet.",
+      "nameLabel": "Name des Skills",
+      "descriptionLabel": "Wann er genutzt wird",
+      "seeFull": "Ganzen Skill ansehen",
+      "save": "Skill speichern",
+      "saving": "Wird gespeichert…",
+      "saved": "Gespeichert",
+      "openSkill": "Skill öffnen",
+      "skippedCreate": "Übersprungen. Es wurde nichts gespeichert.",
+      "updated": "Aktualisiert",
+      "undo": "Rückgängig",
+      "undone": "Rückgängig gemacht. Der Skill ist wieder wie vorher.",
+      "undoStale": "Rückgängig machen nicht möglich. Der Skill wurde seitdem geändert.",
+      "outdated": "Nicht gespeichert. Der Skill wurde geändert, nachdem diese Karte erstellt wurde.",
+      "unchangedLines_one": "⋯ {{count}} unveränderte Zeile",
+      "unchangedLines_other": "⋯ {{count}} unveränderte Zeilen",
+      "undoFailed": "Rückgängig machen nicht möglich. Versuche es erneut.",
+      "failed": "Der Skill konnte nicht gespeichert werden.",
+      "notSaved": "Es wurde nichts gespeichert.",
+      "updateHeader": "Skill aktualisieren",
+      "removes": "Wird entfernt:",
+      "learnedFrom": "Gelernt aus: {{title}} · {{date}}",
+      "today": "Heute",
+      "seeChanges": "Genaue Änderungen ansehen",
+      "added": "Hinzugefügt:",
+      "removed": "Entfernt:",
+      "update": "Skill aktualisieren",
+      "skippedUpdate": "Übersprungen. Der Skill wurde nicht geändert."
+    },
+    "code": {
+      "paste": "In App einfügen",
+      "pasteNote": "Fügt ohne Enter ein, damit du selbst entscheidest, wann es ausgeführt wird.",
+      "pasted": "Eingefügt",
+      "pasteFailed": "Einfügen fehlgeschlagen. Der Text ist in deiner Zwischenablage."
+    },
+    "sync": {
+      "tooLarge": "Zu groß für das Backup"
     }
   },
   "noteEditor": {
@@ -2507,6 +3874,8 @@
     },
     "start": "Notizen aufnehmen",
     "join": "Beitreten & transkribieren",
+    "joinOnly": "Besprechung beitreten",
+    "ignoreApp": "Kein Meeting? Bei {{app}} nicht mehr fragen",
     "folders": {
       "choose": "Besprechungsordner auswählen",
       "search": "Ordner suchen",
@@ -2535,11 +3904,13 @@
         "FOLDER_UNAVAILABLE": "Dieser Speicherort ist nicht verfügbar. Wähle einen anderen Ordner.",
         "SPACE_UNAVAILABLE": "Dieser Speicherort ist nicht verfügbar. Wähle einen anderen Ordner.",
         "FOLDER_NAME_REQUIRED": "Gib einen Ordnernamen ein.",
-        "FOLDER_NAME_TAKEN": "An diesem Speicherort existiert bereits ein Ordner mit diesem Namen.",
+        "FOLDER_NAME_TAKEN": "In diesem Bereich existiert bereits ein Ordner mit diesem Namen.",
         "CREATE_FAILED": "Vorgang fehlgeschlagen. Bitte erneut versuchen.",
         "LINKED_NOTE_CHANGED": "Prüfe den Speicherort und tritt erneut bei.",
         "NOTE_UNAVAILABLE": "Diese Notiz ist nicht verfügbar. Versuche es erneut, ohne eine neue zu erstellen.",
-        "START_FAILED": "Vorgang fehlgeschlagen. Bitte erneut versuchen."
+        "START_FAILED": "Vorgang fehlgeschlagen. Bitte erneut versuchen.",
+        "POLICY_MEETING_RECORDING_DISABLED": "Die Aufzeichnung von Besprechungen wurde von Ihrer Organisation deaktiviert.",
+        "POLICY_UNRESOLVABLE": "Die Einstellungen Ihrer Organisation wurden noch nicht geladen. Versuchen Sie es gleich noch einmal."
       }
     }
   },
@@ -2558,7 +3929,9 @@
     "unreachable": "{{provider}} konnte nicht erreicht werden. Überprüfen Sie Ihre Verbindung.",
     "noResponse": "Keine Antwort von {{provider}} erhalten. Überprüfen Sie Ihren API-Schlüssel und Ihre Verbindung.",
     "unknown": "{{provider}} hat einen unerwarteten Fehler zurückgegeben.",
-    "keyMissing": "Für {{provider}} ist kein API-Schlüssel hinterlegt. Fügen Sie ihn unter Einstellungen → Sprachmodelle hinzu.",
+    "keyMissing": "Für {{provider}} ist kein API-Schlüssel hinterlegt. Fügen Sie ihn unter Einstellungen → Sprachmodell hinzu.",
+    "credentialChanged": "Dein {{provider}}-API-Schlüssel hat sich geändert, bevor die Transkription abgeschlossen war. Versuche es erneut, um den neuen Schlüssel zu verwenden.",
+    "settingsChanged": "Deine Transkriptionseinstellungen haben sich geändert, bevor die Transkription abgeschlossen war. Versuche es erneut.",
     "selfHosted": {
       "authFailed": "Ihr Server hat den API-Schlüssel abgelehnt.",
       "accessDenied": "Ihr Server hat den Zugriff verweigert. Der Schlüssel deckt dieses Modell möglicherweise nicht ab.",
@@ -2573,7 +3946,9 @@
       "timeout": "Ihr Server hat zu lange zum Antworten gebraucht.",
       "unreachable": "Ihr Server konnte nicht erreicht werden. Überprüfen Sie, ob er läuft.",
       "noResponse": "Keine Antwort von Ihrem Server erhalten. Überprüfen Sie seinen API-Schlüssel und ob er läuft.",
-      "unknown": "Ihr Server hat einen unerwarteten Fehler zurückgegeben."
+      "unknown": "Ihr Server hat einen unerwarteten Fehler zurückgegeben.",
+      "invalidHeaders": "Ein benutzerdefinierter Header für Ihren Server ist ungültig.",
+      "redirected": "Ihr Server hat die Anfrage umgeleitet. Geben Sie die Adresse ein, auf die er umleitet."
     },
     "openSettings": "Einstellungen öffnen",
     "copyDetails": "Details kopieren",
@@ -2668,9 +4043,67 @@
       "saveChanges": "Änderungen speichern",
       "saved": "Ton & Stil gespeichert",
       "cleanupOff": "Die Textbereinigung ist deaktiviert, daher werden diese Einstellungen nicht auf Ihre Diktate angewendet. Der Assistent und Chats verwenden sie weiterhin.",
+      "customPrompt": "Sie verwenden einen benutzerdefinierten Prompt für die Textbereinigung, daher werden diese Einstellungen nicht auf Ihre Diktate angewendet. Der Assistent und Chats verwenden sie weiterhin.",
       "turnOnCleanup": "Textbereinigung aktivieren",
       "enabled": "Ton & Stimme aktiviert",
       "enabledDescription": "Die Textbereinigung, der Assistent und Chats verwenden Ihren Ton für jede Art von App. Wenn deaktiviert, gilt der Standardton."
     }
+  },
+  "enterprise": {
+    "audio": {
+      "title": "Enterprise-Audio einrichten",
+      "description": "Zugangsdaten auf diesem Gerät einrichten und die Audioverbindung der Organisation testen.",
+      "provider": "Audioanbieter",
+      "gateway": "Audio-Gateway",
+      "provisioned": "Zugangsdaten eingerichtet",
+      "credentialMissing": "Zugangsdaten erforderlich",
+      "proxyCredentialFormat": "Für einen Proxy JSON mit username und password eingeben. Für Audio den API-Schlüssel eingeben.",
+      "probeConsent": "Ich erlaube kurze Audiotests, die Anbieterkosten verursachen können.",
+      "testBatch": "Dateitranskription testen",
+      "testRealtime": "Besprechungsverbindung testen",
+      "testPassed": "Verbindungstest bestanden und an die Administration gemeldet.",
+      "testFailed": "Verbindungstest fehlgeschlagen.",
+      "setupFailed": "Einrichtung fehlgeschlagen. Anmeldung, Zugriffsrechte und Netzwerk prüfen.",
+      "saved": "Zugangsdaten auf diesem Gerät gespeichert.",
+      "operationUnavailable": "Die Organisation hat diesen Audiovorgang nicht eingerichtet.",
+      "certificateUnavailable": "Das Zertifikatspaket der Organisation ist nicht verfügbar.",
+      "partialUpload": "{{count}} Audioabschnitte fehlgeschlagen; das Transkript ist unvollständig.",
+      "importBootstrap": "Organisationskonfiguration importieren",
+      "importedBootstrap": "Zugangsdaten aus der Konfiguration importiert.",
+      "bootstrapNotFound": "Keine Konfigurationsdatei gefunden.",
+      "checks": {
+        "authRejected": "Der Audioanbieter hat die Anmeldedaten dieses Geräts abgelehnt. Prüfen Sie den bereitgestellten Schlüssel oder die Identitätseinrichtung.",
+        "tlsFailed": "Die sichere Verbindung konnte nicht überprüft werden. Prüfen Sie die Zertifikate Ihrer Organisation.",
+        "proxyFailed": "Die Verbindung über den Proxy Ihrer Organisation ist fehlgeschlagen. Prüfen Sie die Proxy-Einstellungen und -Anmeldedaten.",
+        "timeout": "Der Audioanbieter hat nicht rechtzeitig geantwortet. Prüfen Sie Ihr Netzwerk oder VPN.",
+        "credentialMissing": "Ein für diese Verbindung benötigter Zugangsschlüssel ist auf diesem Gerät nicht hinterlegt.",
+        "configChanged": "Ihre Organisation hat diese Audiokonfiguration geändert. Öffnen Sie die Einrichtung erneut und versuchen Sie es noch einmal.",
+        "protocolFailed": "Der Audioanbieter hat in einem Format geantwortet, das OpenWhispr nicht unterstützt. Prüfen Sie Bereitstellung und Protokoll.",
+        "networkFailed": "Der Audioanbieter ist nicht erreichbar. Prüfen Sie Netzwerk, VPN und DNS.",
+        "secureStorageUnavailable": "Auf diesem Gerät ist kein sicherer Speicher für Zugangsdaten verfügbar. Installieren und entsperren Sie unter Linux einen Schlüsselbund (etwa GNOME Keyring oder KWallet) und versuchen Sie es erneut."
+      },
+      "errors": {
+        "ssoRequired": "Ihre Organisation verlangt die Anmeldung per Unternehmens-SSO. Melden Sie sich per SSO an und versuchen Sie es erneut.",
+        "enterpriseRequired": "Enterprise-Audio erfordert einen aktiven Enterprise-Tarif für diesen Workspace.",
+        "signInRequired": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und versuchen Sie es noch einmal.",
+        "accessDenied": "Ihr Konto kann Audio für diesen Workspace nicht einrichten. Prüfen Sie, ob Sie Mitglied sind und im richtigen Workspace angemeldet sind.",
+        "rateLimited": "Zu viele Testanfragen. Warten Sie einige Minuten und versuchen Sie es erneut."
+      },
+      "bootstrapNotProtected": "Die Bootstrap-Datei muss Ihnen gehören und darf nur für Sie lesbar sein. Bitten Sie die IT, sie erneut bereitzustellen.",
+      "bootstrapUnreadable": "OpenWhispr kann die Bootstrap-Datei nicht lesen. Bitten Sie die IT, sie für Ihr Konto lesbar zu machen.",
+      "bootstrapMismatch": "Die Bootstrap-Datei passt nicht zu Ihrem Konto, diesem Workspace oder seinen konfigurierten Zugangsdaten.",
+      "testLinkOtherWorkspace": "Dieser Testlink gilt für einen anderen Workspace. Wechseln Sie zu diesem Workspace und öffnen Sie den Link erneut."
+    }
+  },
+  "affiliate": {
+    "remove": "Creator-Link entfernen",
+    "haveLink": "Hast du einen Creator-Link?",
+    "label": "Creator-Link (optional)",
+    "placeholder": "Link deines Creators einfügen",
+    "saved": "Creator-Link gespeichert.",
+    "checking": "Link wird geprüft…",
+    "unavailable": "Dein Link konnte nicht geprüft werden. Versuche es erneut oder leere das Feld, um fortzufahren.",
+    "privacy": "Creator-Links sind mit deinen aktuellen Tracking-Einstellungen nicht verfügbar. Leere das Feld, um fortzufahren.",
+    "review": "Dein Link ist zur Prüfung gespeichert."
   }
 }

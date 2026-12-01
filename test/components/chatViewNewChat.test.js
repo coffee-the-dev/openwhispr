@@ -55,6 +55,7 @@ const MOCKS = {
   `,
   "/ChatMessages": `export function ChatMessages() { return null; }`,
   "/ui/dialog": `export function ConfirmDialog() { return null; }`,
+  "/ui/useToast": `export const useToast = () => ({ toast: (toast) => (globalThis.__toasts ??= []).push(toast) });`,
   "/hooks/useDialogs": `
     export function useDialogs() {
       return { confirmDialog: { open: false }, showConfirmDialog() {}, hideConfirmDialog() {} };
@@ -71,6 +72,7 @@ async function renderChatView(t) {
     delete globalThis.__conversationList;
     delete globalThis.__cancelCount;
     delete globalThis.__createCount;
+    delete globalThis.__toasts;
     delete globalThis.__loadResult;
     delete globalThis.__keydown;
   });
@@ -152,3 +154,26 @@ for (const [way, startNewChat] of Object.entries(START_NEW_CHAT)) {
     assert.equal(globalThis.document.activeElement?.tagName, "TEXTAREA");
   });
 }
+
+test("Unarchive restores the conversation and says so when it fails", async (t) => {
+  await renderChatView(t);
+  const unarchived = [];
+  globalThis.window.electronAPI = {
+    unarchiveAgentConversation: async (id) => {
+      unarchived.push(id);
+      if (id === 9) throw new Error("locked");
+    },
+  };
+
+  await React.act(async () => globalThis.__conversationList.onUnarchive(5));
+  assert.deepEqual(unarchived, [5]);
+  assert.equal(globalThis.__toasts, undefined);
+
+  const error = console.error;
+  console.error = () => {};
+  t.after(() => {
+    console.error = error;
+  });
+  await React.act(async () => globalThis.__conversationList.onUnarchive(9));
+  assert.equal(globalThis.__toasts.length, 1);
+});

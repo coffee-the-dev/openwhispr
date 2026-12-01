@@ -45,3 +45,13 @@ test("other notes reach the model without the attendee fence's tag name", async 
     assert.match(note.content, /^Agenda <meeting attendees>/);
   }
 });
+
+test("a semantic search that finds nothing falls back to the keyword search", async () => {
+  const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");
+  global.window.electronAPI.semanticSearchNotes = async () => [];
+
+  const result = await createSearchNotesTool({}).execute({ query: "sync" });
+
+  assert.equal(result.success, true);
+  assert.equal(result.data[0].id, 3);
+});

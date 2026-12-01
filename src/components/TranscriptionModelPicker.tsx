@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
+import { getRegistryData } from "../models/registryData.js";
 import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 import { Download, Trash2, X, Zap, Check, CircleAlert } from "./icons";
@@ -47,6 +48,7 @@ interface LocalModelCardProps {
   isDownloading: boolean;
   isCancelling: boolean;
   isInstalling: boolean;
+  unavailable?: boolean;
   recommended?: boolean;
   provider: string;
   languageLabel?: string;
@@ -69,6 +71,7 @@ function LocalModelCard({
   isDownloading,
   isCancelling,
   isInstalling,
+  unavailable = false,
   recommended,
   provider,
   languageLabel,
@@ -81,7 +84,7 @@ function LocalModelCard({
 }: LocalModelCardProps) {
   const { t } = useTranslation();
   const handleClick = () => {
-    if (isDownloaded && !isSelected) {
+    if (!unavailable && isDownloaded && !isSelected) {
       onSelect();
     }
   };
@@ -89,17 +92,20 @@ function LocalModelCard({
   return (
     <div
       onClick={handleClick}
+      aria-disabled={unavailable || undefined}
+      title={unavailable ? t("transcription.parakeet.unavailable") : undefined}
       className={`relative w-full text-start overflow-hidden rounded-md border transition-colors duration-200 group ${
         isSelected ? cardStyles.modelCard.selected : cardStyles.modelCard.default
-      } ${isDownloaded && !isSelected ? "cursor-pointer" : ""}`}
+      } ${isDownloaded && !isSelected && !unavailable ? "cursor-pointer" : ""}`}
     >
       <div className="flex items-center gap-1.5 p-2">
         <div className="shrink-0">
           {isDownloaded ? (
             <div
+              // Static glow: an infinite pulse here burned idle GPU (#2521).
               className={`w-1.5 h-1.5 rounded-full ${
                 isSelected
-                  ? "bg-primary shadow-[0_0_6px_oklch(0.62_0.22_260/0.6)] animate-[pulse-glow_2s_ease-in-out_infinite]"
+                  ? "bg-primary shadow-[0_0_6px_oklch(0.62_0.22_260/0.6)]"
                   : "bg-success shadow-[0_0_4px_rgba(34,197,94,0.5)]"
               }`}
             />
@@ -131,7 +137,7 @@ function LocalModelCard({
         <div className="flex items-center gap-1.5 shrink-0">
           {isDownloaded ? (
             <>
-              {isSelected && (
+              {isSelected && !unavailable && (
                 <span className="text-xs font-medium text-primary px-2 py-0.5 bg-primary/10 rounded-sm">
                   {t("common.active")}
                 </span>
@@ -141,9 +147,10 @@ function LocalModelCard({
                   e.stopPropagation();
                   onDelete();
                 }}
+                aria-label={t("common.delete")}
                 size="icon"
                 variant="ghost"
-                className="size-6 text-muted-foreground/70 hover:text-destructive opacity-0 group-hover:opacity-100 transition-[color,opacity,transform] active:scale-95"
+                className="size-6 text-muted-foreground/70 hover:text-destructive opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-[color,opacity,transform] active:scale-95"
               >
                 <Trash2 size={12} />
               </Button>
@@ -162,7 +169,7 @@ function LocalModelCard({
               <X size={11} className="me-0.5" />
               {isCancelling ? "..." : t("common.cancel")}
             </Button>
-          ) : (
+          ) : unavailable ? null : (
             <Button
               onClick={(e) => {
                 e.stopPropagation();
@@ -293,6 +300,7 @@ export default function TranscriptionModelPicker({
   const [gpuActivating, setGpuActivating] = useState(false);
   // Live truth from the running server; "active" is never inferred from a download
   const [gpuActive, setGpuActive] = useState(false);
+  const gpuBackendName = gpuBackend === "cuda" ? "CUDA" : "Vulkan";
 
   useEffect(() => {
     const organization = getSelectedASROrganization(selectedLocalProvider, selectedLocalModel);
@@ -326,9 +334,22 @@ export default function TranscriptionModelPicker({
     // provider must each leave the sherpa tabs on their own: moving the tab off
     // the disabled entry keeps the UI usable, while committing "whisper"
     // is what actually reroutes transcription on unsupported Macs.
-    if (usesParakeetManager(internalLocalProvider)) setInternalLocalProvider("whisper");
+    if (
+      usesParakeetManager(internalLocalProvider) &&
+      !parakeetModels.some(
+        (model) =>
+          model.downloaded && getASRModelOrganization(model.model) === internalLocalProvider
+      )
+    )
+      setInternalLocalProvider("whisper");
     if (isSherpaLocalProvider(selectedLocalProvider)) onLocalProviderSelect?.("whisper");
-  }, [internalLocalProvider, onLocalProviderSelect, parakeetCapability, selectedLocalProvider]);
+  }, [
+    internalLocalProvider,
+    onLocalProviderSelect,
+    parakeetCapability,
+    selectedLocalProvider,
+    parakeetModels,
+  ]);
 
   const localModelsLoadQueueRef = useRef<Promise<void>>(Promise.resolve());
   const parakeetModelsLoadQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -648,13 +669,19 @@ export default function TranscriptionModelPicker({
 
   const handleParakeetModelSelect = useCallback(
     (modelId: string) => {
+      if (parakeetCapability?.supported === false) return;
       const organization = getASRModelOrganization(modelId);
-      const provider = organization === "cohere" ? "cohere" : "nvidia";
+      // The engine, not the publisher, decides the route: a streaming model published by
+      // Cohere still runs on the NVIDIA/sherpa streaming path.
+      const provider =
+        getRegistryData().parakeetModels[modelId]?.modelType === "cohere-transcribe"
+          ? "cohere"
+          : "nvidia";
       setInternalLocalProvider(organization);
       onLocalProviderSelect?.(provider);
       onLocalModelSelect(modelId, provider);
     },
-    [onLocalModelSelect, onLocalProviderSelect]
+    [onLocalModelSelect, onLocalProviderSelect, parakeetCapability]
   );
 
   const handleDelete = useCallback(
@@ -701,6 +728,7 @@ export default function TranscriptionModelPicker({
                 totalBytes: status.totalBytes,
               }}
               isInstalling={status.phase === "installing"}
+              isVerifying={status.phase === "verifying"}
             />
           );
         })}
@@ -816,6 +844,7 @@ export default function TranscriptionModelPicker({
               size={info.size}
               actualSizeMb={model.size_mb}
               isSelected={modelId === selectedLocalModel}
+              unavailable={parakeetCapability?.supported === false}
               isDownloaded={model.downloaded ?? false}
               isDownloading={isDownloadingParakeetModel(modelId)}
               isCancelling={isCancellingParakeetModel(modelId)}
@@ -900,18 +929,22 @@ export default function TranscriptionModelPicker({
                     <>
                       <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0 bg-primary animate-pulse" />
                       <span className="text-xs font-medium text-foreground">
-                        {t("gpu.activating")}
+                        {t("gpu.activatingBackend", { backend: gpuBackendName })}
                       </span>
                     </>
                   ) : gpuActive ? (
                     <>
                       <Check size={13} className="text-success" />
-                      <span className="text-xs font-medium text-foreground">{t("gpu.active")}</span>
+                      <span className="text-xs font-medium text-foreground">
+                        {t("gpu.activeBackend", { backend: gpuBackendName })}
+                      </span>
                     </>
                   ) : (
                     <>
                       <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0 bg-primary" />
-                      <span className="text-xs font-medium text-foreground">{t("gpu.ready")}</span>
+                      <span className="text-xs font-medium text-foreground">
+                        {t("gpu.readyBackend", { backend: gpuBackendName })}
+                      </span>
                     </>
                   )}
                 </div>
@@ -940,6 +973,9 @@ export default function TranscriptionModelPicker({
                 <p className="text-xs font-medium text-foreground">
                   {t("gpu.transcriptionBanner")}
                 </p>
+                <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                  {t(gpuBackend === "cuda" ? "gpu.cudaDescription" : "gpu.vulkanDescription")}
+                </p>
                 <div className="flex items-center gap-2 mt-1.5">
                   <Button
                     onClick={handleGpuDownload}
@@ -947,7 +983,7 @@ export default function TranscriptionModelPicker({
                     variant="default"
                     className="h-6 px-2.5 text-xs"
                   >
-                    {t("gpu.enableButton")}
+                    {t("gpu.enableBackend", { backend: gpuBackendName })}
                   </Button>
                   <button
                     onClick={() => setGpuDismissed(true)}

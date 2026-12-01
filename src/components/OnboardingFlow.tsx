@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle } from "./icons";
+import { useToast } from "./ui/useToast";
 import UseCaseStep from "./onboarding/UseCaseStep";
 import { hasUseCaseIntent } from "./onboarding/useCases";
 import OnboardingShell, { OnboardingStepHeader } from "./onboarding/OnboardingShell";
@@ -117,7 +117,21 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const assistantDemoSuccess = session.resume.assistantDemoCompleted;
   const [stageReady, setStageReady] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
-  const [fatalError, setFatalError] = useState<string | null>(null);
+  const { toast, dismiss } = useToast();
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
+  const fatalErrorToastRef = useRef<string | null>(null);
+  // An error stays up until the next attempt replaces or clears it.
+  const showFatalError = useCallback(
+    (message: string | null) => {
+      if (fatalErrorToastRef.current) dismissRef.current(fatalErrorToastRef.current);
+      fatalErrorToastRef.current = message
+        ? toast({ description: message, variant: "destructive", duration: 0 })
+        : null;
+    },
+    [toast]
+  );
+  useEffect(() => () => showFatalError(null), [showFatalError]);
   const [permissionAlert, setPermissionAlert] = useState<{
     title: string;
     description: string;
@@ -469,11 +483,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     async (mode: OnboardingCompletionMode) => {
       if (isFinishing) return;
       setIsFinishing(true);
-      setFatalError(null);
+      showFatalError(null);
       try {
         const registered = await registerHotkey(withExtraDictationHotkeys(dictationHotkey));
         if (!registered) {
-          setFatalError(t("onboarding.hotkey.couldNotRegisterDescription"));
+          showFatalError(t("onboarding.hotkey.couldNotRegisterDescription"));
           return;
         }
 
@@ -502,7 +516,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         onComplete();
       } catch (error) {
         logger.error("Failed to finish onboarding", { error }, "onboarding");
-        setFatalError(t("common.unknownError"));
+        showFatalError(t("common.unknownError"));
       } finally {
         setIsFinishing(false);
       }
@@ -513,6 +527,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       isFinishing,
       onComplete,
       registerHotkey,
+      showFatalError,
       t,
       withExtraDictationHotkeys,
     ]
@@ -553,7 +568,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
   const continueFromCurrentStep = useCallback(async () => {
     // A banner from an earlier failed attempt must not outlive the retry.
-    setFatalError(null);
+    showFatalError(null);
     if (currentStepId === "permissions") {
       if (platform === "darwin" && !permissions.accessibilityPermissionGranted) {
         setAccessibilitySkipped(true);
@@ -565,7 +580,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     } else if (currentStepId === "dictation-hotkey") {
       const registered = await registerHotkey(withExtraDictationHotkeys(dictationHotkey));
       if (!registered) {
-        setFatalError(t("onboarding.hotkey.couldNotRegisterDescription"));
+        showFatalError(t("onboarding.hotkey.couldNotRegisterDescription"));
         return;
       }
       setDictationHotkeyConfirmed(true);
@@ -578,7 +593,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           ])
         );
         if (!result.success) {
-          setFatalError(result.message || t("onboarding.rehaul.hotkey.inUse"));
+          showFatalError(result.message || t("onboarding.rehaul.hotkey.inUse"));
           return;
         }
       }
@@ -615,6 +630,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     setDictationHotkeyConfirmed,
     settings,
     settingsStore,
+    showFatalError,
     t,
     withExtraDictationHotkeys,
   ]);
@@ -630,11 +646,19 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     // The local assistant is optional. If the user skips it, prevent
     // dictation from falling back to an unconfigured cleanup provider.
     settingsStore.updateCleanupSettings({ useCleanupModel: false });
-    setFatalError(null);
+    showFatalError(null);
     const next = getNextOnboardingStep(currentStepId, route);
     if (next) goTo(next);
     else await finalizeOnboarding("local");
-  }, [continueFromCurrentStep, currentStepId, finalizeOnboarding, goTo, route, settingsStore]);
+  }, [
+    continueFromCurrentStep,
+    currentStepId,
+    finalizeOnboarding,
+    goTo,
+    route,
+    settingsStore,
+    showFatalError,
+  ]);
 
   const canContinue = (() => {
     switch (currentStepId) {
@@ -1009,6 +1033,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         // History is the only Back gate. This preserves the branch's provider
         // escape path and also lets users return from setup choice/languages.
         onBack={hasShellNavigation && session.history.length > 0 ? goBack : undefined}
+        // Back while Proceed finishes would leave a step that has already been committed.
+        backDisabled={isFinishing}
         onContinue={showsContinue ? () => void continueFromCurrentStep() : undefined}
         // Demos are optional practice, and calendar connections on Notes are
         // optional setup. Both advance through the same persisted route.
@@ -1026,15 +1052,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         // commit, this branch also has demo Skip, so Back stays icon-only there.
         showBackLabel={!showsContinue && !showsSkip}
       >
-        {fatalError && (
-          <div
-            role="alert"
-            className="fixed left-1/2 top-14 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-destructive/20 bg-card px-4 py-2 text-sm text-destructive shadow-lg"
-          >
-            <AlertCircle className="size-4" />
-            {fatalError}
-          </div>
-        )}
         {renderStep()}
       </OnboardingShell>
 

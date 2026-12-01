@@ -7,14 +7,26 @@
         "offline": "أنت غير متصل بالإنترنت",
         "agentUnavailable": "المساعد غير متاح",
         "screenContextSkipped": "تم تخطي سياق الشاشة",
-        "providerRateLimited": "تم تقييد المعدل من قبل المزود"
+        "providerRateLimited": "تم تقييد المعدل من قبل المزود",
+        "outOfCredits": "نفد الرصيد",
+        "micPermissionDenied": "تم رفض الوصول إلى الميكروفون",
+        "micNotFound": "لم يتم العثور على ميكروفون",
+        "micInUse": "الميكروفون قيد الاستخدام",
+        "micMuted": "الميكروفون مكتوم"
       },
       "errorActions": {
-        "viewTranscript": "عرض النص المفرَّغ"
+        "viewTranscript": "عرض النص المفرَّغ",
+        "openSoundSettings": "إعدادات الصوت",
+        "soundSettingsFailed": "تعذّر فتح الإعدادات"
       },
       "noAudio": {
         "title": "لم نتمكن من التقاط الصوت",
         "description": "تحقق من الميكروفون وحاول مرة أخرى."
+      },
+      "commandAccountChanged": {
+        "title": "لم تتم الإجابة عن الأمر",
+        "description": "تغيّر الحساب قبل اكتمال الأمر. نصه المفرَّغ موجود في سجل الحساب الذي نطقته به.",
+        "descriptionNotSaved": "تغيّر الحساب قبل اكتمال الأمر. قله مرة أخرى لتسأل الآن."
       },
       "micDisconnected": {
         "title": "تم فصل الميكروفون",
@@ -31,18 +43,27 @@
       },
       "errorDescriptions": {
         "providerRateLimited": "قام مزود التفريغ بتقييد معدل الطلب. انتظر لحظة وحاول مرة أخرى.",
+        "openRouterOutOfCredits": "نفد رصيد حسابك على OpenRouter. اشحن رصيدك على openrouter.ai، ثم حاول مرة أخرى.",
         "agentReasoningFailed": "لم يتمكن المساعد الصوتي من معالجة الأمر — تم إدراج النص المفرَّغ الخام بدلًا من ذلك.",
         "screenContextSkipped": "تعذر إرسال لقطة الشاشة، لذا تم تشغيل أمرك بدون سياق الشاشة.",
+        "managedRequestRejected": "رفضت خدمة التفريغ في مؤسستك هذا الصوت (HTTP {{status}}). أعد المحاولة أو اتصل بالمسؤول.",
+        "managedResponseMalformed": "أرسلت خدمة التفريغ في مؤسستك ردًا تعذّر على OpenWhispr قراءته. أعد المحاولة أو اتصل بالمسؤول.",
+        "managedChunkTooLarge": "تعذّر تقسيم هذا الصوت إلى أجزاء صغيرة بما يكفي لخدمة التفريغ في مؤسستك. اتصل بالمسؤول.",
         "cleanupTruncated": "نفدت مساحة الإخراج لدى نموذج الذكاء الاصطناعي قبل أن يُكمل تنقيح إملائك.",
         "cleanupDuplicated": "كرر تنقيح الذكاء الاصطناعي النص. تم الاحتفاظ بالنص الأصلي.",
         "cleanupEmptyReply": "أرجع نموذج الذكاء الاصطناعي ردًا فارغًا بدلًا من الإملاء المنقَّح.",
+        "micPermissionDenied": "يُرجى منح إذن الميكروفون في إعدادات النظام ثم المحاولة مرة أخرى.",
+        "micNotFound": "لم يتم اكتشاف أي ميكروفون. يُرجى توصيل ميكروفون والمحاولة مرة أخرى.",
+        "micInUse": "يستخدم تطبيق آخر الميكروفون. يُرجى إغلاق التطبيقات الأخرى والمحاولة مرة أخرى.",
+        "micInUseWindows": "أغلق التطبيق الذي يستخدم الميكروفون ثم أعد المحاولة. لمنع التحكم الحصري، افتح إعدادات Windows ← النظام ← الصوت ← المزيد من إعدادات الصوت (لوحة تحكم الصوت في Windows 10) ← التسجيل. افتح خصائص الميكروفون ← خيارات متقدمة وألغِ تحديد الخيار الذي يسمح للتطبيقات بالتحكم الحصري في هذا الجهاز. طبّق التغيير وأغلق نافذة الصوت ثم ارجع إلى حقل النص قبل إعادة المحاولة.",
+        "micMuted": "ظلت الميكروفونات مكتومة ولم تلتقط أي صوت. يُرجى التحقق من إعدادات إدخال الصوت والمحاولة مرة أخرى.",
         "selfHostedNotConfigured": "خادم التفريغ المستضاف ذاتيًا غير مهيأ أو عنوان URL الخاص به غير صالح. حدّثه في الإعدادات ← تحويل الكلام إلى نص (Speech to Text)."
       },
       "translationFallback": {
         "unreachableTitle": "الترجمة غير متاحة",
-        "unreachableDescription": "تم لصق الإملاء الخاص بك بدون ترجمة. تحقق من إعدادات الترجمة.",
+        "unreachableDescription": "بقي إملاؤك بلغته الأصلية. تحقق من إعدادات الترجمة.",
         "failedTitle": "فشلت الترجمة",
-        "failedDescription": "تم لصق النص الأصلي. يمكنك المحاولة مرة أخرى من السجل."
+        "failedDescription": "بقي إملاؤك بلغته الأصلية. يمكنك إعادة المحاولة من السجل."
       },
       "selectionEditing": {
         "notAppliedTitle": "لم يتم تطبيق تعديل التحديد",
@@ -77,7 +98,10 @@
         "manualPaste": "انسخ النص أدناه، ثم اضغط على {{shortcut}} للصقه.",
         "openSettings": "فتح الإعدادات",
         "copyToClipboard": "نسخ إلى الحافظة",
-        "copyFailed": "تعذّر النسخ"
+        "copyFailed": "تعذّر النسخ",
+        "copiedTitle": "تم النسخ، ولم يتم اللصق",
+        "copiedDescription": "النص موجود في الحافظة. يتطلب اللصق التلقائي إذن تسهيلات الاستخدام. اضغط على {{shortcut}} للصق يدويًا.",
+        "dontShowAgain": "عدم الإظهار مجددًا"
       },
       "pasteFailed": {
         "title": "تعذّر اللصق تلقائيًا"
@@ -124,6 +148,7 @@
         "tlsError": "خطأ في الشهادة — قد تستخدم شبكتك فحص SSL الذي يحظر التنزيلات. حاول التنزيل من شبكة مختلفة.",
         "unknown": "خطأ غير معروف"
       },
+      "verifying": "جارٍ التحقق من {{model}}",
       "downloadFailed": {
         "title": "فشل التنزيل"
       },
@@ -194,6 +219,8 @@
   "models": {
     "learnMore": "اعرف المزيد",
     "noneAvailable": "لا توجد نماذج متاحة",
+    "legacy": "قديم",
+    "legacyHint": "لم يعد متاحًا. بعد التبديل إلى نموذج آخر لن يظهر مرة أخرى.",
     "descriptions": {
       "cohere": {
         "cohere_transcribe_03_2026": "أدق نموذج محلي للتعرف على الكلام (متوسط معدل خطأ الكلمة 5.42%، 14 لغة). بدون اكتشاف تلقائي للغة"
@@ -203,7 +230,8 @@
         "parakeet_unified_en_0_6b": "تعرف على الكلام باللغة الإنجليزية فقط بدقة رائدة (5.91% متوسط معدل خطأ الكلمة)",
         "nemotron_speech_streaming_en_0_6b": "تعرف على الكلام المتدفق باللغة الإنجليزية من NVIDIA Nemotron",
         "nemotron_3_5_asr_streaming_0_6b": "تعرف على الكلام المتدفق متعدد اللغات من NVIDIA Nemotron مع اكتشاف تلقائي للغة (15 لغة)",
-        "orukeet": "نسخة مضبوطة من Parakeet للتعرف على الكلام متعدد اللغات"
+        "orukeet": "نسخة مضبوطة من Parakeet للتعرف على الكلام متعدد اللغات",
+        "parakeet_tdt_110m_en": "تعرف خفيف على الكلام الإنجليزي مع علامات الترقيم للأجهزة محدودة القدرات"
       },
       "diarization": {
         "segmentation": "اكتشاف حدود الكلام للتعرف على المتحدثين",
@@ -215,7 +243,9 @@
         "small": "جودة أفضل، أبطأ",
         "medium": "جودة عالية",
         "large": "أفضل جودة، الأبطأ",
-        "turbo": "سريع بجودة جيدة"
+        "turbo": "سريع بجودة جيدة",
+        "large_q5": "Large بثلث حجم التنزيل",
+        "turbo_q5": "Turbo بثلث حجم التنزيل"
       },
       "local": {
         "qwen_qwen3_5_9b_q4_k_m": "نموذج هجين قوي",
@@ -252,7 +282,17 @@
         "liquidai_lfm2_5_8b_a1b_q4_k_m": "نموذج MoE من Liquid AI، جودة عالية مع معلمات نشطة 1.5B فقط",
         "liquidai_lfm2_2_6b_q4_k_m": "نموذج LFM2 متوازن لتنظيف بجودة أعلى",
         "liquidai_lfm2_5_350m_q8_0": "نموذج خفيف للغاية للتنظيف السريع للإملاء",
-        "liquidai_lfm2_5_230m_q8_0": "نموذج صغير جدًا، تنظيف فوري على الأجهزة المتواضعة"
+        "liquidai_lfm2_5_230m_q8_0": "نموذج صغير جدًا، تنظيف فوري على الأجهزة المتواضعة",
+        "liquidai_lfm3_1_7b_qad_q4_0": "أحدث نموذج صغير من Liquid AI",
+        "liquidai_lfm3_vl_2b_qad_q4_0": "نموذج الرؤية LFM3 من Liquid AI، يُستخدم هنا للنصوص",
+        "liquidai_lfm3_omni_2b_q4_0": "نموذج LFM3 متعدد الوسائط من Liquid AI، يُستخدم هنا للنصوص",
+        "qwen_qwen3_5_0_8b_q4_k_m": "نموذج Qwen3.5 صغير جدًا لأسرع تنظيف",
+        "qwen_qwen3_8_27b_q4_k_m": "نموذج Qwen الأكثر قدرة للأجهزة بذاكرة 32 GB",
+        "qwen_qwen3_6_35b_a3b_q4_k_m": "نموذج مزيج خبراء سريع، 3B معاملات نشطة",
+        "mistral_ministral_3_14b_instruct_2512_q4_k_m": "نموذج Mistral بحجم 14B مع استخدام الأدوات، سياق 256K",
+        "mistral_ministral_3_8b_instruct_2512_q4_k_m": "نموذج سريع بلا مرحلة تفكير للتنظيف والأدوات",
+        "mistral_ministral_3_3b_instruct_2512_q4_k_m": "صغير وسريع لتنظيف الإملاء",
+        "gemma_gemma_4_12b_it_qat_q4_0": "إصدار QAT الرسمي من Google، الأنسب للأجهزة بذاكرة 16 GB"
       }
     },
     "errors": {
@@ -260,6 +300,21 @@
       "contextTooLargeGeneric": "هذا أطول من أن يقرأه {{model}} على هذا الكمبيوتر. جرّب نموذجًا سحابيًا، أو نفّذ الإجراء على تحديد أقصر.",
       "localServerUnavailable": "تعذّر تشغيل {{model}} على هذا الكمبيوتر. حاول مرة أخرى، أو بدّل إلى نموذج سحابي.",
       "localModelBusy": "لا يزال النموذج المحلي يعالج طلبًا آخر. انتظر حتى ينتهي، ثم حاول مرة أخرى."
+    },
+    "policy": {
+      "guidance": "اعتمدت مؤسستك هذه النماذج. اختر النموذج المناسب لجهاز الكمبيوتر لديك.",
+      "notApproved": "غير معتمد من مؤسستك",
+      "noneSupported": "لم تعتمد مؤسستك أي نموذج محلي يدعمه إصدار التطبيق هذا. حدّث OpenWhispr أو تواصل مع المسؤول.",
+      "emptyIntersection": "لا يوجد نموذج محلي معتمد مشترك بين مساحات عملك. تواصل مع المسؤول.",
+      "modelBlocked": "اختر نموذجًا محليًا معتمدًا من مؤسستك.",
+      "modeBlocked": "عطّلت مؤسستك المعالجة المحلية.",
+      "unresolved": "تعذّر تحديد سياسة مساحة العمل. اتصل بالشبكة وحاول مجددًا.",
+      "versionBlocked": "حدّث OpenWhispr لاستخدام النماذج المعتمدة من مؤسستك.",
+      "updateRequired": "يلزم التحديث",
+      "unavailable": "غير متاح حاليًا",
+      "installedTitle": "النماذج المحلية المثبتة",
+      "installedHint": "عطّلت مؤسستك المعالجة المحلية، لذا لا يمكن تشغيل هذه النماذج. تبقى على جهازك حتى تحذفها.",
+      "chooseModel": "اختر نموذجًا محليًا"
     }
   },
   "reasoning": {
@@ -311,6 +366,14 @@
     },
     "selfHosted": {
       "endpointHelp": "أدخل عنوان خادم متوافق مع OpenAI على شبكتك المحلية (مثل Ollama أو LM Studio أو vLLM أو llama-server)."
+    },
+    "modelRetiredByProvider": "أوقف {{provider}} النموذج {{from}}. تم التبديل إلى {{to}}.",
+    "modelUnavailableSwitched": "لم يعد {{from}} متاحًا من {{provider}}. تم التبديل إلى {{to}}.",
+    "localModelRetired": "لم يعد {{from}} متاحًا، لذا بدّلنا إلى {{to}}. إذا لم يكن قد نُزّل بعد، فنزّله من الإعدادات.",
+    "localModelRetiredChooseAnother": "لم يعد {{from}} متاحًا. اختر نموذجًا محليًا آخر من الإعدادات.",
+    "localModelRetiredKept": "تم إيقاف {{from}}. سيستمر في العمل لأنه مُنزَّل بالفعل، لكن لا يمكن تنزيله مرة أخرى. اختر نموذجًا محليًا آخر من الإعدادات.",
+    "openai": {
+      "modelRetired": "قامت OpenAI بإيقاف {{from}}. تم التبديل إلى {{to}}."
     },
     "toolCalling": {
       "label": "استدعاء الأدوات",
@@ -457,7 +520,8 @@
       },
       "sections": {
         "calendars": "التقويمات",
-        "cli": "سطر الأوامر"
+        "cli": "سطر الأوامر",
+        "skills": "المهارات"
       },
       "docs": "وثائق التكاملات"
     },
@@ -466,6 +530,253 @@
       "title": "إذن صوت النظام مطلوب",
       "description": "لتفريغ الاجتماعات، يحتاج OpenWhispr إلى إذن صوت النظام لالتقاط صوت المشاركين الآخرين. نحن لا نسجل شاشتك أبدًا. سيتم توجيهك إلى إعدادات النظام لتمكين ذلك.",
       "openSettings": "فتح إعدادات النظام"
+    },
+    "apiAccessDisabled": "أوقفت مؤسستك الوصول إلى واجهة API وMCP."
+  },
+  "skills": {
+    "pane": {
+      "description": "علّم المساعد طرق عملك مرة واحدة، وسيستخدمها كلما كانت مناسبة.",
+      "search": "البحث في المهارات",
+      "manage": "إدارة المهارات",
+      "add": "إضافة",
+      "addMenu": {
+        "createWithAssistant": "إنشاء مع المساعد",
+        "create": "إنشاء مهارة",
+        "upload": "رفع مهارة"
+      },
+      "installed": "المثبّتة",
+      "recommended": "الموصى بها",
+      "seeOne": "عرض {{first}}",
+      "seeTwo": "عرض {{first}} و{{second}}",
+      "seeMore_zero": "عرض {{first}} و{{second}} و{{count}} مهارة أخرى",
+      "seeMore_one": "عرض {{first}} و{{second}} و{{count}} مهارة أخرى",
+      "seeMore_two": "عرض {{first}} و{{second}} و{{count}} مهارتين أخريين",
+      "seeMore_few": "عرض {{first}} و{{second}} و{{count}} مهارات أخرى",
+      "seeMore_many": "عرض {{first}} و{{second}} و{{count}} مهارة أخرى",
+      "seeMore_other": "عرض {{first}} و{{second}} و{{count}} مهارة أخرى",
+      "noMatches": "لا توجد مهارات مثبّتة تطابق \"{{query}}\".",
+      "stateOn": "مفعّلة",
+      "stateOff": "متوقفة",
+      "stateNeedsFix": "تحتاج إلى إصلاح",
+      "off": "متوقفة",
+      "needsFix": "تحتاج إلى إصلاح",
+      "cardLabel": "{{name}}، {{state}}. فتح التفاصيل",
+      "addRecommended": "إضافة {{name}}",
+      "empty": {
+        "title": "لا توجد مهارات بعد",
+        "description": "أنشئ مهارة مع المساعد، أو ارفع مهارة لديك بالفعل.",
+        "descriptionNoAssistant": "ارفع مهارة لديك بالفعل، أو أنشئ مهارتك الخاصة."
+      }
+    },
+    "breadcrumb": {
+      "label": "مسار التنقل",
+      "root": "المهارات"
+    },
+    "detail": {
+      "skillLabel": "مهارة",
+      "toggle": "تفعيل {{name}} أو إيقافها",
+      "more": "مزيد من الخيارات لـ {{name}}",
+      "files": "الملفات",
+      "copyFile": "نسخ {{path}}",
+      "neverRun": "لا يشغّل OpenWhispr النصوص البرمجية أبدًا",
+      "uninstall": "إلغاء التثبيت",
+      "uninstallConfirm": "هل تريد إلغاء تثبيت {{name}}؟ ستُزال من هذا الكمبيوتر.",
+      "uninstallConfirmSynced": "هل تريد إلغاء تثبيت {{name}}؟ ستُزال من هذا الكمبيوتر ومن أجهزتك الأخرى.",
+      "problem": "لا يمكن استخدام هذه المهارة حتى يتم إصلاحها: {{reason}}",
+      "tryNow": "جرّبها الآن"
+    },
+    "menu": {
+      "copyMarkdown": "نسخ Markdown",
+      "uninstall": "إلغاء التثبيت"
+    },
+    "toasts": {
+      "added": "تمت إضافة {{name}}",
+      "created": "تم إنشاء {{name}}",
+      "uploaded_zero": "تم رفع {{count}} مهارة",
+      "uploaded_one": "تم رفع {{count}} مهارة",
+      "uploaded_two": "تم رفع {{count}} مهارتين",
+      "uploaded_few": "تم رفع {{count}} مهارات",
+      "uploaded_many": "تم رفع {{count}} مهارة",
+      "uploaded_other": "تم رفع {{count}} مهارة",
+      "uninstalled": "تم إلغاء تثبيت {{name}}",
+      "removedFromComputer": "تمت إزالتها من هذا الكمبيوتر.",
+      "copiedMarkdown": "تم نسخ Markdown",
+      "copyFailed": "تعذّر النسخ",
+      "revealFailed": "تعذّر العثور على مجلد المهارة",
+      "writeFailed": "تعذّر حفظ المهارة",
+      "writeFailedNoSpace": "القرص ممتلئ.",
+      "writeFailedPermission": "لا يستطيع OpenWhispr الكتابة في مجلد المهارات الخاص به.",
+      "loadFailed": "تعذّرت قراءة مهاراتك"
+    },
+    "manage": {
+      "title": "إدارة المهارات",
+      "description": "فعّل المهارات أو أوقفها، أو أزل ما لا تستخدمه منها. تُحفظ كل مهارة على هذا الكمبيوتر.",
+      "descriptionBackedUp": "فعّل المهارات أو أوقفها، أو أزل ما لا تستخدمه منها. تُحفظ كل مهارة على هذا الكمبيوتر وتُنسخ احتياطيًا عبر النسخ الاحتياطي السحابي.",
+      "noMatches": "لا توجد مهارات تطابق \"{{query}}\".",
+      "none": "لا توجد مهارات بعد."
+    },
+    "upload": {
+      "title": "رفع مهارة",
+      "description": "أضف مهارات أنشأتها في مكان آخر، مثل Claude أو Codex.",
+      "crumb": "رفع مهارة",
+      "drop": "اسحب ملفات المهارات إلى هنا، أو تصفّح",
+      "dropActive": "أفلت للإضافة",
+      "several": "يمكنك إضافة عدة مهارات دفعة واحدة.",
+      "ruleMd": "تحتاج ملفات ‎.md إلى اسم ووصف في أعلاها",
+      "ruleZip": "تحتاج ملفات ‎.zip و‎.skill إلى ملف SKILL.md بداخلها",
+      "fileCount_zero": "{{count}} ملف",
+      "fileCount_one": "{{count}} ملف",
+      "fileCount_two": "{{count}} ملفان",
+      "fileCount_few": "{{count}} ملفات",
+      "fileCount_many": "{{count}} ملفًا",
+      "fileCount_other": "{{count}} ملف",
+      "ready": "جاهزة",
+      "duplicate": "لديك هذه المهارة بالفعل",
+      "replace": "استبدال",
+      "willReplace": "ستحل محل مهارتك الحالية",
+      "willReplaceCopy": "سيُستخدم بدلًا من الملف الآخر",
+      "alsoInUpload": "ملف آخر في عملية الرفع هذه يحتوي على المهارة نفسها",
+      "skipped": "تم التخطي",
+      "undo": "تراجع",
+      "chooseFile": "اختر ملفًا للمتابعة.",
+      "submit": "رفع",
+      "submitCount_zero": "رفع {{count}} مهارة",
+      "submitCount_one": "رفع {{count}} مهارة",
+      "submitCount_two": "رفع {{count}} مهارتين",
+      "submitCount_few": "رفع {{count}} مهارات",
+      "submitCount_many": "رفع {{count}} مهارة",
+      "submitCount_other": "رفع {{count}} مهارة"
+    },
+    "create": {
+      "title": "إنشاء مهارة",
+      "description": "اكتبها بنفسك. يستخدمها المساعد كلما توافق طلبٌ مع الوصف.",
+      "crumb": "إنشاء مهارة",
+      "name": "الاسم",
+      "namePlaceholder": "تقرير الحالة الأسبوعي",
+      "nameMissing": "أضف اسمًا.",
+      "descriptionLabel": "الوصف",
+      "descriptionPlaceholder": "ما الذي تفعله ومتى تُستخدم. مثال: تكتب تحديثي الأسبوعي من ملاحظات هذا الأسبوع. استخدمها عندما أطلب تحديثًا أسبوعيًا.",
+      "descriptionHint": "يقرأ المساعد هذا ليقرر متى يستخدم المهارة.",
+      "descriptionMissing": "أضف وصفًا ليعرف المساعد متى يستخدمها.",
+      "instructions": "التعليمات",
+      "instructionsPlaceholder": "## متى تُستخدم\nعندما أطلب تحديثي الأسبوعي.\n\n## الخطوات\n1. اقرأ ملاحظات هذا الأسبوع.\n2. صنّفها إلى إنجازات وعوائق والأسبوع القادم.\n\n## صيغة الإخراج\nثلاث قوائم قصيرة.",
+      "instructionsMissing": "أضف التعليمات.",
+      "addFile": "إضافة ملف",
+      "filesTooLarge": "يمكن أن يصل الحجم الإجمالي لملفات المهارة إلى 25 ميغابايت كحد أقصى.",
+      "removeFile": "إزالة {{path}}",
+      "submit": "إنشاء",
+      "unsaved": "لديك تغييرات غير محفوظة",
+      "keepEditing": "متابعة التعديل",
+      "discard": "تجاهل",
+      "draftWithAssistant": "صياغة مع المساعد"
+    },
+    "problems": {
+      "missingName": "تحتاج إلى اسم في الأعلى",
+      "missingDescription": "تحتاج إلى وصف في الأعلى",
+      "frontmatterMissing": "تحتاج إلى اسم ووصف في الأعلى",
+      "frontmatterInvalid": "تتعذر قراءة التفاصيل في الأعلى",
+      "frontmatterNotMapping": "التفاصيل في الأعلى ليست بالصيغة المتوقعة",
+      "nameFormat": "يمكن أن يحتوي الاسم على أحرف إنجليزية صغيرة وأرقام وشرطات مفردة فقط",
+      "nameTooLong": "الاسم أطول من 64 حرفًا",
+      "descriptionTooLong": "يتجاوز الوصف الحد الأقصى لعدد الأحرف ({{max}})",
+      "descriptionAngleBrackets": "لا يمكن أن يحتوي الوصف على < أو >",
+      "noSkillFile": "لا يوجد ملف SKILL.md بداخله",
+      "multipleSkillFiles": "يوجد أكثر من ملف SKILL.md بداخله",
+      "skillFileTooDeep": "يجب أن يكون SKILL.md في المستوى الأعلى، أو داخل مجلد واحد",
+      "unsafePath": "يحتوي على اسم ملف أو مسار غير مسموح به",
+      "symlink": "يحتوي على رابط إلى ملف آخر، وهذا غير مسموح به",
+      "tooLarge": "حجمه أكبر من 25 ميغابايت",
+      "tooManyFiles": "يحتوي على أكثر من 500 ملف",
+      "unsupportedFile": "يمكن إضافة ملفات ‎.md و‎.zip و‎.skill فقط",
+      "unreadableArchive": "يتعذر فتح هذا الملف",
+      "nameMismatch": "الاسم داخل SKILL.md لا يطابق اسم مجلده",
+      "unreadable": "تتعذر قراءة ملفات المهارة",
+      "skillFileNotUtf8": "يجب حفظ SKILL.md كنص بترميز UTF-8",
+      "placeholder": "استبدل العنصر النائب [TODO: …‎] أولًا",
+      "nameTaken": "لديك بالفعل مهارة باسم {{name}}"
+    },
+    "warnings": {
+      "folderRenamed": "ستتم إعادة تسمية المجلد ليطابق اسم المهارة",
+      "reservedWord": "لا يمكن رفع الأسماء التي تحتوي على \"claude\" أو \"anthropic\" إلى Claude",
+      "longBody": "تتجاوز التعليمات 500 سطر، وقد يؤدي ذلك إلى إبطاء المساعد",
+      "longDescription": "يتجاوز الوصف 300 حرف؛ الأوصاف الأقصر تُختار بدقة أكبر",
+      "unknownKeys": "توجد تفاصيل إضافية في الأعلى يحتفظ بها OpenWhispr لكنه لا يستخدمها"
+    },
+    "recommended": {
+      "action-items-to-linear": {
+        "title": "المهام إلى Linear",
+        "description": "تستخرج المهام من الاجتماع وتُعدّ لها مسودات في Linear لأوافق عليها. استخدمها بعد الاجتماع عندما أطلب المهام."
+      },
+      "meeting-summary-to-slack": {
+        "title": "ملخص الاجتماع إلى Slack",
+        "description": "تكتب ملخصًا قصيرًا للاجتماع وتُعدّ مسودة له لقناة في Slack. استخدمها عندما أطلب مشاركة ملخص الاجتماع."
+      },
+      "one-on-one-prep": {
+        "title": "التحضير لاجتماع فردي",
+        "description": "تجمع ما تغيّر منذ آخر اجتماع فردي لي مع شخص ما. استخدمها عندما أطلب التحضير لاجتماع فردي."
+      },
+      "meeting-decisions": {
+        "title": "قرارات الاجتماعات",
+        "description": "تجد القرارات في ملاحظات اجتماعاتي، مع تاريخ كل قرار واجتماعه. استخدمها عندما أسأل عمّا قررناه."
+      }
+    },
+    "chat": {
+      "chipRemove": "إزالة {{name}} من هذه المحادثة",
+      "placeholderWith": "اسأل عن أي شيء — تستخدم هذه المحادثة {{name}}",
+      "usingSkill": "يتم استخدام المهارة · {{name}}",
+      "usingSkillFailed": "تعذّر استخدام المهارة · {{name}}",
+      "creatorName": "منشئ المهارات",
+      "creatorOpening": "ما الذي تفعله مرارًا وتكرارًا؟ احكِ لي عن آخر مرة، أو اختر ملاحظة لتبدأ منها.",
+      "draftPrompt": "ساعدني في إكمال هذه المهارة.\nالاسم: {{name}}\nالوصف: {{description}}",
+      "draftInstructions": "التعليمات حتى الآن:\n{{instructions}}",
+      "draftFiles": "الملفات التي أضفتها: {{files}}",
+      "noneYet": "(لا شيء بعد)"
+    },
+    "approval": {
+      "createHeader": "إنشاء مهارة",
+      "newSkill": "مهارة جديدة",
+      "replacesExisting": "لديك هذه المهارة بالفعل. الحفظ سيحدّثها.",
+      "replacesExistingTurnsOn": "لديك هذه المهارة بالفعل. الحفظ سيحدّثها ويفعّلها.",
+      "nameLabel": "اسم المهارة",
+      "descriptionLabel": "متى تُستخدم",
+      "seeFull": "عرض المهارة كاملة",
+      "save": "حفظ المهارة",
+      "saving": "جاري الحفظ…",
+      "saved": "تم الحفظ",
+      "openSkill": "فتح المهارة",
+      "skippedCreate": "تم التخطي. لم يُحفظ أي شيء.",
+      "updated": "تم التحديث",
+      "undo": "تراجع",
+      "undone": "تم التراجع. عادت المهارة كما كانت.",
+      "undoStale": "تعذّر التراجع. تغيّرت المهارة منذ ذلك الحين.",
+      "outdated": "لم يُحفظ. تغيّرت المهارة بعد إنشاء هذه البطاقة.",
+      "unchangedLines_zero": "⋯ {{count}} سطر دون تغيير",
+      "unchangedLines_one": "⋯ {{count}} سطر دون تغيير",
+      "unchangedLines_two": "⋯ {{count}} سطران دون تغيير",
+      "unchangedLines_few": "⋯ {{count}} أسطر دون تغيير",
+      "unchangedLines_many": "⋯ {{count}} سطرًا دون تغيير",
+      "unchangedLines_other": "⋯ {{count}} سطر دون تغيير",
+      "undoFailed": "تعذّر التراجع. حاول مرة أخرى.",
+      "failed": "تعذّر حفظ المهارة.",
+      "notSaved": "لم يُحفظ أي شيء.",
+      "updateHeader": "تحديث المهارة",
+      "removes": "سيُزال:",
+      "learnedFrom": "مستفادة من: {{title}} · {{date}}",
+      "today": "اليوم",
+      "seeChanges": "عرض التغييرات بالتفصيل",
+      "added": "أُضيف:",
+      "removed": "أُزيل:",
+      "update": "تحديث المهارة",
+      "skippedUpdate": "تم التخطي. لم تتغير المهارة."
+    },
+    "code": {
+      "paste": "لصق في التطبيق",
+      "pasteNote": "يلصق دون الضغط على Enter، لتختار أنت متى تشغّله.",
+      "pasted": "تم اللصق",
+      "pasteFailed": "تعذّر اللصق. النص موجود في الحافظة."
+    },
+    "sync": {
+      "tooLarge": "كبيرة جدًا للنسخ الاحتياطي"
     }
   },
   "dictionary": {
@@ -503,6 +814,7 @@
       "triggerPlaceholder": "مثال: رابط التقويم",
       "replacementLabel": "الاستبدال",
       "replacementPlaceholder": "النص المراد إدراجه عندما تنطق العبارة المفتاحية…",
+      "variablesLabel": "إدراج",
       "create": "إنشاء مقتطف",
       "duplicate": "يوجد مقتطف بهذه العبارة المفتاحية بالفعل",
       "emptyTitle": "الأشياء التي لا ينبغي أن تضطر إلى قولها",
@@ -520,8 +832,264 @@
     "emptyTitle": "أضف كلمات إلى قاموسك",
     "emptyDescription": "أضف الكلمات التي يجب أن يكتبها {{agentName}} بشكل صحيح دائمًا: الأسماء، الأدوات، الاختصارات.",
     "addFirstWord": "أضف كلمتك الأولى",
+    "importList": "استيراد قائمة",
+    "importMenu": "استيراد",
+    "importFromDragon": "استيراد من Dragon",
+    "dragonImport": {
+      "title": "استيراد من Dragon",
+      "found_zero": "تم العثور على {{count}} كلمات في {{fileName}}.",
+      "found_one": "تم العثور على {{count}} كلمة في {{fileName}}.",
+      "found_two": "تم العثور على {{count}} كلمتين في {{fileName}}.",
+      "found_few": "تم العثور على {{count}} كلمات في {{fileName}}.",
+      "found_many": "تم العثور على {{count}} كلمة في {{fileName}}.",
+      "found_other": "تم العثور على {{count}} كلمة في {{fileName}}.",
+      "alreadyPresent": "موجودة بالفعل في قاموسك، لذا تم تخطيها: {{count}}.",
+      "nothingNew": "كل كلمة في هذا الملف موجودة بالفعل في قاموسك.",
+      "unreadable": "أسطر تعذّرت قراءتها، لذا تم تخطيها: {{count}}.",
+      "tooLong": "كلمات تتجاوز {{max}} حرفًا، لذا تم تخطيها: {{count}}.",
+      "overLimit": "يتسع قاموسك لـ {{max}} كلمة كحد أقصى، لذا لم يتم استيراد: {{count}}.",
+      "propertiesIgnored": "لا يتم استيراد خصائص التنسيق من Dragon.",
+      "confirm_zero": "استيراد {{count}} كلمات",
+      "confirm_one": "استيراد {{count}} كلمة",
+      "confirm_two": "استيراد {{count}} كلمتين",
+      "confirm_few": "استيراد {{count}} كلمات",
+      "confirm_many": "استيراد {{count}} كلمة",
+      "confirm_other": "استيراد {{count}} كلمة",
+      "done_zero": "تم استيراد {{count}} كلمات من Dragon",
+      "done_one": "تم استيراد {{count}} كلمة من Dragon",
+      "done_two": "تم استيراد {{count}} كلمتين من Dragon",
+      "done_few": "تم استيراد {{count}} كلمات من Dragon",
+      "done_many": "تم استيراد {{count}} كلمة من Dragon",
+      "done_other": "تم استيراد {{count}} كلمة من Dragon",
+      "failedTitle": "فشل الاستيراد",
+      "error": {
+        "emptyFile": "لم يتم العثور على كلمات في هذا الملف.",
+        "unsupportedXml": "لا يبدو هذا الملف تصديرًا من Dragon لنظام Windows. في Dragon، اختر Vocabulary → Export custom word and phrase list واحفظه بصيغة TXT.",
+        "fileTooLarge": "هذا الملف أكبر من أن يكون قائمة كلمات Dragon.",
+        "generic": "تعذّرت قراءة هذا الملف."
+      }
+    },
     "agentDefault": "تمت الإضافة افتراضيًا",
-    "promptLimitNotice": "عدد أحرف قاموسك: {{chars}}. لا تقرأ نماذج Groq وWhisper سوى بضع مئات من الأحرف الأخيرة منه، لذا تعمل القوائم الأقصر بشكل أفضل معها. أما النماذج الأخرى فتحصل على القائمة كاملة."
+    "promptLimitNotice": "عدد أحرف قاموسك: {{chars}}. لا تقرأ نماذج Groq وWhisper سوى بضع مئات من الأحرف الأخيرة منه، لذا تعمل القوائم الأقصر بشكل أفضل معها. أما النماذج الأخرى فتحصل على القائمة كاملة.",
+    "shared": {
+      "allWords": "كل الكلمات",
+      "personal": "شخصية",
+      "group": "مشتركة",
+      "allShared": "الكل",
+      "everyoneAt": "الجميع في {{workspace}}",
+      "hidden": "مخفية",
+      "add": {
+        "placeholder": "أضف كلمات مفصولة بفواصل",
+        "to": "إلى {{list}}",
+        "chooseList": "اختر القائمة التي تريد الإضافة إليها",
+        "hiddenForYou": "مخفية عنك في {{list}}",
+        "notAdded_zero": "لم تتم إضافة {{count}} كلمة: {{words}}",
+        "notAdded_one": "لم تتم إضافة كلمة واحدة ({{count}}): {{words}}",
+        "notAdded_two": "لم تتم إضافة كلمتين ({{count}}): {{words}}",
+        "notAdded_few": "لم تتم إضافة {{count}} كلمات: {{words}}",
+        "notAdded_many": "لم تتم إضافة {{count}} كلمةً: {{words}}",
+        "notAdded_other": "لم تتم إضافة {{count}} كلمة: {{words}}"
+      },
+      "alreadyIn": "موجودة بالفعل في {{list}}",
+      "importTo": "استيراد إلى {{list}}",
+      "actions": {
+        "share": "مشاركة",
+        "edit": "تعديل",
+        "delete": "حذف",
+        "hide": "إخفاء عني",
+        "deleteForEveryone": "حذف للجميع",
+        "unhide": "إظهار",
+        "shareWord": "مشاركة {{word}}",
+        "deleteWord": "حذف {{word}}",
+        "hideWord": "إخفاء {{word}} عني",
+        "deleteForEveryoneWord": "حذف {{word}} للجميع",
+        "unhideWord": "إظهار {{word}}"
+      },
+      "attribution": {
+        "you": "أنت",
+        "former": "عضو سابق"
+      },
+      "toolbar": {
+        "search": "بحث",
+        "searchPlaceholder": "ابحث في هذه القائمة",
+        "closeSearch": "إغلاق البحث",
+        "sort": "ترتيب",
+        "sync": "مزامنة الآن",
+        "syncedAgo": "تمت المزامنة قبل {{time}}",
+        "syncedJustNow": "تمت المزامنة للتو",
+        "notSynced": "لم تتم المزامنة بعد"
+      },
+      "sort": {
+        "az": "أ–ي",
+        "za": "ي–أ",
+        "newest": "الأحدث أولًا",
+        "oldest": "الأقدم أولًا"
+      },
+      "memberCount_zero": "{{count}} عضو",
+      "memberCount_one": "عضو واحد ({{count}})",
+      "memberCount_two": "عضوان ({{count}})",
+      "memberCount_few": "{{count}} أعضاء",
+      "memberCount_many": "{{count}} عضوًا",
+      "memberCount_other": "{{count}} عضو",
+      "emptyList": "لا توجد كلمات في {{list}} بعد",
+      "allHiddenList": "جميع الكلمات في {{list}} مخفية عنك",
+      "noMatches": "لا توجد كلمات تطابق «{{query}}»",
+      "deletedForEveryone": "تم حذف «{{word}}» للجميع",
+      "undo": "تراجع",
+      "errors": {
+        "generic": "تعذّر تحديث {{list}}. حاول مرة أخرى.",
+        "listFull": "{{list}} ممتلئة",
+        "planRequired": "تتطلب القواميس المشتركة خطة Business، لذا لم يتم تغيير {{list}}",
+        "ssoRequired": "سجّل الدخول باستخدام SSO الخاص بشركتك لتغيير {{list}}",
+        "notMember": "لم يعد بإمكانك الوصول إلى {{list}}",
+        "invalid": "لا تقبل {{list}} إلا مصطلحات قصيرة: حتى 64 حرفًا و6 كلمات، من دون فواصل أو علامات ترقيم الجمل أو رموز مثل < > { } [ ] ` |",
+        "recentlyDeleted": "تم حذف هذه الكلمة للتو من {{list}}. أضفها مجددًا بدلًا من ذلك."
+      },
+      "deleteOneTitle": "هل تريد حذف «{{word}}»؟",
+      "deleteDescription": "ينطبق ذلك على الجميع في {{list}}.",
+      "deleteManyTitle_zero": "هل تريد حذف {{count}} كلمة؟",
+      "deleteManyTitle_one": "هل تريد حذف كلمة واحدة ({{count}})؟",
+      "deleteManyTitle_two": "هل تريد حذف كلمتين ({{count}})؟",
+      "deleteManyTitle_few": "هل تريد حذف {{count}} كلمات؟",
+      "deleteManyTitle_many": "هل تريد حذف {{count}} كلمةً؟",
+      "deleteManyTitle_other": "هل تريد حذف {{count}} كلمة؟",
+      "deletedManyForEveryone_zero": "تم حذف {{count}} كلمة للجميع",
+      "deletedManyForEveryone_one": "تم حذف كلمة واحدة ({{count}}) للجميع",
+      "deletedManyForEveryone_two": "تم حذف كلمتين ({{count}}) للجميع",
+      "deletedManyForEveryone_few": "تم حذف {{count}} كلمات للجميع",
+      "deletedManyForEveryone_many": "تم حذف {{count}} كلمةً للجميع",
+      "deletedManyForEveryone_other": "تم حذف {{count}} كلمة للجميع",
+      "deletedPersonalMany_zero": "تم حذف {{count}} كلمة",
+      "deletedPersonalMany_one": "تم حذف كلمة واحدة ({{count}})",
+      "deletedPersonalMany_two": "تم حذف كلمتين ({{count}})",
+      "deletedPersonalMany_few": "تم حذف {{count}} كلمات",
+      "deletedPersonalMany_many": "تم حذف {{count}} كلمةً",
+      "deletedPersonalMany_other": "تم حذف {{count}} كلمة",
+      "selection": {
+        "count_zero": "المحدد: {{count}}",
+        "count_one": "المحدد: {{count}}",
+        "count_two": "المحدد: {{count}}",
+        "count_few": "المحدد: {{count}}",
+        "count_many": "المحدد: {{count}}",
+        "count_other": "المحدد: {{count}}",
+        "selectAll": "تحديد الكل ({{total}})",
+        "shareWith": "مشاركة مع…",
+        "clear": "إلغاء التحديد",
+        "selectWord": "تحديد {{word}}",
+        "label": "الكلمات المحددة"
+      },
+      "share": {
+        "titleOne": "مشاركة \"{{word}}\" مع",
+        "titleMany_zero": "مشاركة {{count}} كلمة مع",
+        "titleMany_one": "مشاركة كلمة واحدة ({{count}}) مع",
+        "titleMany_two": "مشاركة كلمتين ({{count}}) مع",
+        "titleMany_few": "مشاركة {{count}} كلمات مع",
+        "titleMany_many": "مشاركة {{count}} كلمةً مع",
+        "titleMany_other": "مشاركة {{count}} كلمة مع",
+        "alreadyShared": "تمت مشاركتها",
+        "movesOutOne": "يزيلها من القائمة الشخصية",
+        "movesOutMany": "يزيلها من القائمة الشخصية",
+        "partial_zero": "الكلمات التي تمت مشاركتها: {{moved}} من أصل {{total}}. الكلمات التي لم تتم مشاركتها: {{count}}.",
+        "partial_one": "الكلمات التي تمت مشاركتها: {{moved}} من أصل {{total}}. الكلمات التي لم تتم مشاركتها: {{count}}.",
+        "partial_two": "الكلمات التي تمت مشاركتها: {{moved}} من أصل {{total}}. الكلمات التي لم تتم مشاركتها: {{count}}.",
+        "partial_few": "الكلمات التي تمت مشاركتها: {{moved}} من أصل {{total}}. الكلمات التي لم تتم مشاركتها: {{count}}.",
+        "partial_many": "الكلمات التي تمت مشاركتها: {{moved}} من أصل {{total}}. الكلمات التي لم تتم مشاركتها: {{count}}.",
+        "partial_other": "الكلمات التي تمت مشاركتها: {{moved}} من أصل {{total}}. الكلمات التي لم تتم مشاركتها: {{count}}.",
+        "reasons": {
+          "personalChanged": "تغيّرت كلمة على جهاز آخر. حاول مرة أخرى.",
+          "network": "تحقق من اتصالك وحاول مرة أخرى.",
+          "aListFull": "إحدى القوائم ممتلئة"
+        }
+      },
+      "locked": {
+        "noWorkspace": "القواميس المشتركة متاحة ضمن خطة Business. شارك مصطلحات فريقك وأسماء المنتجات والاختصارات مع الجميع.",
+        "upgradeAdmin": "القواميس المشتركة متاحة ضمن خطة Business. قم بترقية {{workspace}} ليحصل الجميع على الكلمات نفسها.",
+        "upgradeMember": "القواميس المشتركة متاحة ضمن خطة Business. اطلب من أحد المسؤولين ترقية {{workspace}}.",
+        "paused_zero": "تم إيقاف {{count}} كلمة مشتركة في {{workspace}} مؤقتًا. قم بالترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "paused_one": "تم إيقاف كلمة مشتركة واحدة ({{count}}) في {{workspace}} مؤقتًا. قم بالترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "paused_two": "تم إيقاف كلمتين مشتركتين ({{count}}) في {{workspace}} مؤقتًا. قم بالترقية إلى Business لاستخدامهما في الإملاء مجددًا.",
+        "paused_few": "تم إيقاف {{count}} كلمات مشتركة في {{workspace}} مؤقتًا. قم بالترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "paused_many": "تم إيقاف {{count}} كلمةً مشتركةً في {{workspace}} مؤقتًا. قم بالترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "paused_other": "تم إيقاف {{count}} كلمة مشتركة في {{workspace}} مؤقتًا. قم بالترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "workspaceTitle": "الجميع في مساحة العمل الخاصة بك",
+        "workspaceDescription": "كلمات للشركة بأكملها",
+        "spaceTitle": "قائمة لكل مساحة",
+        "spaceDescription": "كلمات يحتاجها فريق واحد فقط",
+        "wordCount_zero": "{{count}} كلمة",
+        "wordCount_one": "كلمة واحدة ({{count}})",
+        "wordCount_two": "كلمتان ({{count}})",
+        "wordCount_few": "{{count}} كلمات",
+        "wordCount_many": "{{count}} كلمةً",
+        "wordCount_other": "{{count}} كلمة",
+        "lockLabel": "متاح ضمن خطة Business",
+        "ssoRequired": "تتطلب {{workspace}} تسجيل الدخول عبر SSO الخاص بالشركة. سجّل الخروج ثم سجّل الدخول باستخدام SSO لاستخدام كلماتها المشتركة.",
+        "noAccess": "لم يعد بإمكانك الوصول إلى الكلمات المشتركة في {{workspace}}. تواصل مع أحد المسؤولين إذا كنت تعتقد أن هذا خطأ.",
+        "pausedMember_zero": "تم إيقاف {{count}} كلمة مشتركة في {{workspace}} مؤقتًا. اطلب من أحد المسؤولين أو المالك الترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "pausedMember_one": "تم إيقاف كلمة مشتركة واحدة ({{count}}) في {{workspace}} مؤقتًا. اطلب من أحد المسؤولين أو المالك الترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "pausedMember_two": "تم إيقاف كلمتين مشتركتين ({{count}}) في {{workspace}} مؤقتًا. اطلب من أحد المسؤولين أو المالك الترقية إلى Business لاستخدامهما في الإملاء مجددًا.",
+        "pausedMember_few": "تم إيقاف {{count}} كلمات مشتركة في {{workspace}} مؤقتًا. اطلب من أحد المسؤولين أو المالك الترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "pausedMember_many": "تم إيقاف {{count}} كلمةً مشتركةً في {{workspace}} مؤقتًا. اطلب من أحد المسؤولين أو المالك الترقية إلى Business لاستخدامها في الإملاء مجددًا.",
+        "pausedMember_other": "تم إيقاف {{count}} كلمة مشتركة في {{workspace}} مؤقتًا. اطلب من أحد المسؤولين أو المالك الترقية إلى Business لاستخدامها في الإملاء مجددًا."
+      },
+      "empty": {
+        "body": "أضف المصطلحات التي يستخدمها هذا الفريق، أو شارك بعضها من قائمتك الشخصية. سيحصل عليها الجميع في {{list}} ({{count}}).",
+        "import": "استيراد قائمة",
+        "shareFromPersonal": "مشاركة من القائمة الشخصية"
+      },
+      "arrival": {
+        "title_zero": "كلمات الفريق المُضافة: {{count}}",
+        "title_one": "كلمات الفريق المُضافة: {{count}}",
+        "title_two": "كلمات الفريق المُضافة: {{count}}",
+        "title_few": "كلمات الفريق المُضافة: {{count}}",
+        "title_many": "كلمات الفريق المُضافة: {{count}}",
+        "title_other": "كلمات الفريق المُضافة: {{count}}",
+        "description": "تُطبَّق الكلمات المشتركة في {{workspace}} الآن على الإملاء وملاحظات الاجتماعات لديك.",
+        "descriptionNoWorkspace": "تُطبَّق الكلمات المشتركة لفريقك الآن على الإملاء وملاحظات الاجتماعات لديك.",
+        "viewWords": "عرض الكلمات"
+      },
+      "lockedEntry": "مقفلة",
+      "notTermLike": "لا تقبل القوائم المشتركة إلا مصطلحات قصيرة: حتى 64 حرفًا و6 كلمات، من دون فواصل أو علامات ترقيم الجمل أو رموز مثل < > { } [ ] ` | أو أحرف مخفية",
+      "notUsed": "غير مستخدمة في الإملاء",
+      "notUsedTooltip": "لا يستخدم الإملاء الكلمات المشتركة التي تزيد على 64 حرفًا أو 6 كلمات، أو التي تحتوي على فواصل أو علامات ترقيم الجمل أو رموز مثل < > { } [ ] ` | أو أحرف مخفية",
+      "badgeMore": "{{list}} +{{extra}}",
+      "skipped_zero": "تم استبعاد {{count}} كلمة: {{words}}",
+      "skipped_one": "تم استبعاد كلمة واحدة ({{count}}): {{words}}",
+      "skipped_two": "تم استبعاد كلمتين ({{count}}): {{words}}",
+      "skipped_few": "تم استبعاد {{count}} كلمات: {{words}}",
+      "skipped_many": "تم استبعاد {{count}} كلمةً: {{words}}",
+      "skipped_other": "تم استبعاد {{count}} كلمة: {{words}}",
+      "partial": {
+        "add_zero": "الكلمات التي أُضيفت إلى {{list}}: {{applied}} من أصل {{total}}. الكلمات التي لم تُضف: {{count}}.",
+        "add_one": "الكلمات التي أُضيفت إلى {{list}}: {{applied}} من أصل {{total}}. الكلمات التي لم تُضف: {{count}}.",
+        "add_two": "الكلمات التي أُضيفت إلى {{list}}: {{applied}} من أصل {{total}}. الكلمات التي لم تُضف: {{count}}.",
+        "add_few": "الكلمات التي أُضيفت إلى {{list}}: {{applied}} من أصل {{total}}. الكلمات التي لم تُضف: {{count}}.",
+        "add_many": "الكلمات التي أُضيفت إلى {{list}}: {{applied}} من أصل {{total}}. الكلمات التي لم تُضف: {{count}}.",
+        "add_other": "الكلمات التي أُضيفت إلى {{list}}: {{applied}} من أصل {{total}}. الكلمات التي لم تُضف: {{count}}.",
+        "hide_zero": "الكلمات التي أُخفيت لك: {{applied}} من أصل {{total}}. الكلمات التي لم تُخفَ: {{count}}.",
+        "hide_one": "الكلمات التي أُخفيت لك: {{applied}} من أصل {{total}}. الكلمات التي لم تُخفَ: {{count}}.",
+        "hide_two": "الكلمات التي أُخفيت لك: {{applied}} من أصل {{total}}. الكلمات التي لم تُخفَ: {{count}}.",
+        "hide_few": "الكلمات التي أُخفيت لك: {{applied}} من أصل {{total}}. الكلمات التي لم تُخفَ: {{count}}.",
+        "hide_many": "الكلمات التي أُخفيت لك: {{applied}} من أصل {{total}}. الكلمات التي لم تُخفَ: {{count}}.",
+        "hide_other": "الكلمات التي أُخفيت لك: {{applied}} من أصل {{total}}. الكلمات التي لم تُخفَ: {{count}}.",
+        "unhide_zero": "الكلمات التي أُعيد إظهارها: {{applied}} من أصل {{total}}. الكلمات التي لا تزال مخفية: {{count}}.",
+        "unhide_one": "الكلمات التي أُعيد إظهارها: {{applied}} من أصل {{total}}. الكلمات التي لا تزال مخفية: {{count}}.",
+        "unhide_two": "الكلمات التي أُعيد إظهارها: {{applied}} من أصل {{total}}. الكلمات التي لا تزال مخفية: {{count}}.",
+        "unhide_few": "الكلمات التي أُعيد إظهارها: {{applied}} من أصل {{total}}. الكلمات التي لا تزال مخفية: {{count}}.",
+        "unhide_many": "الكلمات التي أُعيد إظهارها: {{applied}} من أصل {{total}}. الكلمات التي لا تزال مخفية: {{count}}.",
+        "unhide_other": "الكلمات التي أُعيد إظهارها: {{applied}} من أصل {{total}}. الكلمات التي لا تزال مخفية: {{count}}.",
+        "delete_zero": "الكلمات التي حُذفت للجميع: {{applied}} من أصل {{total}}. الكلمات التي لم تُحذف: {{count}}.",
+        "delete_one": "الكلمات التي حُذفت للجميع: {{applied}} من أصل {{total}}. الكلمات التي لم تُحذف: {{count}}.",
+        "delete_two": "الكلمات التي حُذفت للجميع: {{applied}} من أصل {{total}}. الكلمات التي لم تُحذف: {{count}}.",
+        "delete_few": "الكلمات التي حُذفت للجميع: {{applied}} من أصل {{total}}. الكلمات التي لم تُحذف: {{count}}.",
+        "delete_many": "الكلمات التي حُذفت للجميع: {{applied}} من أصل {{total}}. الكلمات التي لم تُحذف: {{count}}.",
+        "delete_other": "الكلمات التي حُذفت للجميع: {{applied}} من أصل {{total}}. الكلمات التي لم تُحذف: {{count}}."
+      },
+      "hiddenWord": "تم إخفاء \"{{word}}\" لك",
+      "stillIn": "لا تزال \"{{word}}\" في {{list}}"
+    },
+    "openRouterIgnoredNotice": "لا يمرّر OpenRouter قاموسك إلى نماذج الكلام لديه، لذا لن تساعد هذه الكلمات في توجيه التفريغ ما دام محددًا للإملاء.",
+    "localModelIgnoredNotice": "لا يستطيع {{model}} استخدام قاموسك، لذا لن تساعد هذه الكلمات في توجيه التفريغ ما دام محددًا للإملاء. يظل تنظيف الذكاء الاصطناعي يطبّقها عند تفعيله.",
+    "localModelHotwordsLimitNotice": "{{model}} يستعين بما يصل إلى {{limit}} مدخلًا من القاموس لتوجيه التفريغ. الأولوية للمدخلات الشخصية، ثم مدخلات مساحات الفريق، ثم مدخلات مساحة العمل."
   },
   "promptStudio": {
     "common": {
@@ -745,9 +1313,184 @@
       "get_noteStatus": "جاري قراءة الملاحظة...",
       "create_noteStatus": "جاري إنشاء الملاحظة...",
       "update_noteStatus": "جاري تحديث الملاحظة...",
+      "load_skillStatus": "جاري تحميل المهارة…",
+      "propose_skillStatus": "جاري تجهيز المهارة…",
+      "update_skillStatus": "جاري تجهيز التغيير…",
       "copiedToClipboard": "تم النسخ إلى حافظتك",
-      "openNote": "فتح الملاحظة"
+      "openNote": "فتح الملاحظة",
+      "load_skillName": "تحميل مهارة",
+      "propose_skillName": "اقتراح مهارة",
+      "update_skillName": "تحديث المهارة",
+      "ask_userName": "سؤال",
+      "ask_userStatus": "جارٍ سؤالك...",
+      "request_connectionName": "ربط",
+      "request_connectionStatus": "جارٍ طلب الربط...",
+      "request_accessName": "وصول",
+      "request_accessStatus": "جارٍ طلب الوصول...",
+      "look_at_screenName": "النظر إلى الشاشة",
+      "look_at_screenStatus": "جارٍ النظر إلى شاشتك...",
+      "request_api_keyName": "مفتاح API",
+      "request_api_keyStatus": "جارٍ طلب مفتاح API...",
+      "open_settingsName": "الإعدادات",
+      "open_settingsStatus": "جارٍ توجيهك إلى الإعدادات...",
+      "salesforce_search_recordsName": "البحث في Salesforce",
+      "salesforce_search_recordsStatus": "جارٍ البحث في Salesforce…",
+      "salesforce_get_recordName": "سجل Salesforce",
+      "salesforce_get_recordStatus": "جارٍ قراءة سجل Salesforce…",
+      "salesforce_describe_fieldsName": "حقول الفرصة",
+      "salesforce_describe_fieldsStatus": "جارٍ قراءة حقول الفرصة…",
+      "salesforce_get_briefingName": "ملخص العميل",
+      "salesforce_get_briefingStatus": "جارٍ إعداد ملخص العميل…",
+      "salesforce_export_conversationName": "نشاط Salesforce",
+      "salesforce_export_conversationStatus": "جارٍ إعداد نشاط Salesforce…",
+      "salesforce_update_fieldsName": "تحديثات حقول Salesforce",
+      "salesforce_update_fieldsStatus": "جارٍ إعداد تحديثات حقول Salesforce…",
+      "salesforce_present_briefingName": "نتائج الملخص",
+      "salesforce_present_briefingStatus": "جارٍ اختيار أدلة الملخص…"
+    },
+    "turn": {
+      "reasoning": "الاستدلال",
+      "stopped": "تم الإيقاف",
+      "stepLimit": "توقف مؤقتًا بعد بلوغ الحد الأقصى للخطوات.",
+      "continue": "متابعة",
+      "continueMessage": "تابِع",
+      "failed": "تعذّر إكمال هذا الرد.",
+      "unbackedClaim": "لم يُنفَّذ: لم يجرِ تنفيذ ما يقول هذا الرد إنه فعله."
+    },
+    "interactions": {
+      "notNow": "ليس الآن",
+      "cancel": "إلغاء",
+      "questions": {
+        "recommended": "{{label}} (موصى به)",
+        "submit": "إرسال",
+        "placeholder": "اكتب إجابتك…",
+        "previous": "السؤال السابق",
+        "next": "السؤال التالي",
+        "position": "{{current}}/{{total}}",
+        "continue": "متابعة",
+        "typedAnswer": "إجابتك: {{answer}}"
+      },
+      "connection": {
+        "title": "ربط {{name}}",
+        "connect": "ربط {{name}}",
+        "connecting": "أكمل الربط في متصفحك…",
+        "failed": "تعذّر الربط. حاول مرة أخرى.",
+        "permissionDenied": "تم رفض الوصول إلى التقويم. اسمح به في إعدادات النظام ثم حاول مرة أخرى.",
+        "calendarTitle": "ربط تقويم",
+        "yes": "نعم",
+        "reasons": {
+          "gmail": "يمكنني إرسال البريد من حسابك في Gmail.",
+          "slack": "يمكنني نشر الرسالة في Slack نيابةً عنك.",
+          "linear": "يمكنني البحث عن مشكلات Linear وإنشاؤها نيابةً عنك.",
+          "github": "يمكنني البحث عن مشكلات GitHub وإنشاؤها نيابةً عنك.",
+          "calendar": "يمكنني التحقق من أوقات فراغك واقتراح مواعيد.",
+          "salesforce": "يمكنني قراءة سجلات Salesforce وحفظ ملاحظات الاجتماعات المراجَعة فيها."
+        }
+      },
+      "access": {
+        "screen": "هل تسمح بالوصول إلى شاشتك؟",
+        "allow": "سماح",
+        "capturing": "جارٍ الالتقاط…"
+      },
+      "apiKey": {
+        "title": "أضف مفتاح API الخاص بـ {{provider}}",
+        "placeholder": "الصق أو اكتب هنا",
+        "save": "حفظ",
+        "label": "مفتاح API الخاص بـ {{provider}}",
+        "saved": "تم حفظ مفتاح {{provider}}"
+      },
+      "settings": {
+        "done": "انتهيت",
+        "technicalDetails": "التفاصيل التقنية",
+        "checking": "جارٍ التحقق…"
+      },
+      "status": {
+        "answered": "تمت الإجابة",
+        "connected": "تم ربط {{name}}",
+        "granted": "تمت مشاركة الشاشة",
+        "declined": "غير مسموح",
+        "saved": "تم حفظ مفتاح API",
+        "done": "تمت العودة من الإعدادات",
+        "cancelled": "تم التجاهل",
+        "notAnswered": "لم تتم الإجابة",
+        "invalid": "تعذّر عرض هذا السؤال"
+      },
+      "followUp": {
+        "connected": "لقد ربطت {{name}}.",
+        "granted": "سمحت بالوصول إلى شاشتي.",
+        "saved": "حفظت مفتاح API الخاص بـ {{provider}}.",
+        "done": "انتهيت من الإعدادات."
+      }
     }
+  },
+  "agentWindow": {
+    "title": "المساعد",
+    "actions": {
+      "expand": "توسيع",
+      "collapse": "تصغير",
+      "speak": "تحدّث",
+      "type": "اكتب",
+      "stop": "إيقاف",
+      "close": "إغلاق",
+      "regenerate": "إعادة الإنشاء",
+      "readAloud": "قراءة بصوت عالٍ",
+      "stopReading": "إيقاف القراءة"
+    },
+    "notices": {
+      "nothingHeard": "لم أسمع شيئًا",
+      "transcriptionFailed": "تعذّر التفريغ النصي",
+      "micUnavailable": "تعذّر فتح الميكروفون",
+      "regenerateFailed": "تعذّرت إعادة إنشاء الإجابة",
+      "dictationActive": "الإملاء يستخدم الميكروفون",
+      "answerAgain": "أجب عن هذا السؤال مرة أخرى"
+    },
+    "composer": {
+      "placeholder": "أملِ سؤالك أو اكتبه…",
+      "followUpPlaceholder": "اطرح سؤال متابعة…",
+      "answerPlaceholder": "أجب هنا…",
+      "cardPlaceholder": "أجب في البطاقة أعلاه…"
+    },
+    "empty": {
+      "title": "كيف يمكنني المساعدة؟",
+      "description": "اكتب طلبك أدناه."
+    },
+    "selectedContext": {
+      "title": "السياق المحدد",
+      "remove": "إزالة السياق المحدد",
+      "fromAnswer": "من الإجابة: \"{{text}}\"",
+      "fromOtherApp": "من تطبيق آخر: \"{{text}}\""
+    },
+    "selectionHint": "حدّد نصًا للمتابعة أو التفريع",
+    "selectionToolbar": "النص المحدد",
+    "followUp": "متابعة",
+    "forkFromHere": "تفريع من هنا",
+    "chats": {
+      "title": "المحادثات",
+      "switch": "تبديل المحادثة",
+      "new": "محادثة جديدة",
+      "empty": "لا توجد محادثات بعد",
+      "untitled": "محادثة بلا عنوان",
+      "fork": "متفرعة"
+    },
+    "progress": {
+      "callingTools_zero": "استدعاء {{count}} أداة…",
+      "callingTools_one": "استدعاء أداة واحدة ({{count}})…",
+      "callingTools_two": "استدعاء أداتين ({{count}})…",
+      "callingTools_few": "استدعاء {{count}} أدوات…",
+      "callingTools_many": "استدعاء {{count}} أداة…",
+      "callingTools_other": "استدعاء {{count}} أداة…",
+      "checkingAnswers": "جارٍ التحقق من الإجابات…",
+      "reasoning": "جارٍ الاستدلال…",
+      "reasonedFor": "استدلّ لمدة {{duration}}",
+      "workedFor": "عمل لمدة {{duration}}",
+      "steps_zero": "{{count}} خطوة",
+      "steps_one": "خطوة واحدة ({{count}})",
+      "steps_two": "خطوتان ({{count}})",
+      "steps_few": "{{count}} خطوات",
+      "steps_many": "{{count}} خطوة",
+      "steps_other": "{{count}} خطوة"
+    },
+    "waitingForAnswer": "في انتظار الإجابة"
   },
   "noteEditor": {
     "share": {
@@ -761,6 +1504,9 @@
       "hotkeyChanged": {
         "title": "تم تغيير مفتاح الاختصار",
         "description": "\"{{original}}\" غير متوفر. يتم استخدام \"{{fallback}}\" بدلًا منه. يمكنك تغيير هذا في الإعدادات."
+      },
+      "keyListenerBlocked": {
+        "title": "تم حظر مستمع المفاتيح"
       },
       "hotkeyUnavailable": {
         "title": "مفتاح الاختصار غير متوفر",
@@ -824,11 +1570,14 @@
     "mutationErrors": {
       "folderNameRequired": "أدخل اسم مجلد.",
       "folderAlreadyExists": "يوجد مجلد بهذا الاسم بالفعل.",
+      "folderNameTakenIn": "الاسم “{{name}}” مستخدم بالفعل في “{{parent}}”. لا يمكن استخدام اسم المجلد إلا مرة واحدة في كل مساحة.",
+      "folderNameTakenTopLevel": "الاسم “{{name}}” مستخدم بالفعل في المستوى الأعلى. لا يمكن استخدام اسم المجلد إلا مرة واحدة في كل مساحة.",
+      "reservedSubfolderName": "الاسم “{{name}}” هو اسم مجلد افتراضي في خاص، لذا لا يمكن استخدامه لمجلد فرعي.",
       "folderNotFound": "تعذر العثور على ذلك المجلد.",
       "defaultFolderImmutable": "لا يمكن تغيير المجلدات الافتراضية.",
       "spaceNameRequired": "أدخل اسم مساحة.",
       "spaceNotFound": "تعذر العثور على تلك المساحة.",
-      "privateSpaceImmutable": "لا يمكن تغيير مساحتك الشخصية.",
+      "privateSpaceImmutable": "لا يمكن تغيير «خاص».",
       "generic": "تعذر إكمال التغيير. يرجى المحاولة مرة أخرى."
     },
     "sidebar": {
@@ -836,8 +1585,23 @@
       "templatesAndActions": "القوالب والإجراءات"
     },
     "spaces": {
-      "privateSpaces": "ملاحظات خاصة",
-      "personal": "شخصي",
+      "privateSpaces": "خاص",
+      "personal": "خاص",
+      "stillViaTeams": "لا يزال بإمكانك الوصول إلى {{space}} عبر {{teams}}.",
+      "copyToPrivate": "نسخ إلى خاص",
+      "moveToWorkspacePrivate": "نقل إلى {{workspace}} › خاص",
+      "workspacePrivate": "{{workspace}} › خاص",
+      "confirmCopyTitle": "نسخ إلى خاص؟",
+      "confirmCopy": "تبقى الملاحظة في {{space}}.",
+      "copiedToPrivate": "تم النسخ إلى خاص",
+      "couldNotCopyNote": "تعذر نسخ الملاحظة",
+      "openCopy": "فتح",
+      "noteAlreadyInTeam": "“{{title}}” موجودة بالفعل في {{space}}. استخدم “نسخ إلى خاص” للاحتفاظ بنسخة خاصة.",
+      "folderAlreadyInTeam": "“{{name}}” موجود بالفعل في {{space}}. استخدم “نسخ إلى خاص” على ملاحظاته للاحتفاظ بنسخ خاصة.",
+      "workspacesLoading": "لا تزال مساحات العمل قيد التحميل. حاول مرة أخرى بعد قليل.",
+      "cantMoveIntoLegacy": "لا يمكن نقل الملاحظات إلى {{space}} لأنها ليست جزءًا من مساحة عمل.",
+      "confirmMoveInFolderSubfolders": "سيتمكن كل شخص في {{space}} من عرض هذا المجلد وتعديله، بما في ذلك {{subfolders}} و{{notes}}. لا يمكن نقل المجلدات والملاحظات خارج مساحة الفريق لاحقًا.",
+      "confirmMoveInSubfolder": "سيتمكن كل شخص في {{space}} من عرض هذا المجلد الفرعي وملاحظاته وتعديلها. سيصبح مجلدًا من المستوى الأعلى في {{space}}، ولا يمكن التراجع عن هذا النقل.",
       "moved": "تم نقل “{{title}}” إلى {{target}}",
       "couldNotMoveNote": "تعذر نقل الملاحظة",
       "undo": "تراجع",
@@ -848,6 +1612,28 @@
       "noteCount_many": "{{count}} ملاحظةً",
       "noteCount_other": "{{count}} ملاحظة"
     },
+    "deviceNotes": {
+      "title": "على هذا الجهاز",
+      "info": "هذه الملاحظات غير مخصّصة لأي حساب. انقل ملاحظة للاحتفاظ بها وتعديلها.",
+      "infoLabel": "حول الملاحظات على هذا الجهاز",
+      "moveNote": "نقل إلى خاص",
+      "moveFolder": "نقل المجلد إلى خاص",
+      "moveAll": "نقل الكل إلى خاص",
+      "moveAllTo": "نقل الكل إلى مجلد",
+      "moved": "تم النقل إلى خاص",
+      "movedCount_zero": "تم نقل {{count}} ملاحظات إلى خاص",
+      "movedCount_one": "تم نقل {{count}} ملاحظة إلى خاص",
+      "movedCount_two": "تم نقل {{count}} ملاحظتين إلى خاص",
+      "movedCount_few": "تم نقل {{count}} ملاحظات إلى خاص",
+      "movedCount_many": "تم نقل {{count}} ملاحظةً إلى خاص",
+      "movedCount_other": "تم نقل {{count}} ملاحظة إلى خاص",
+      "moveFailed": "تعذّر نقل هذه الملاحظة",
+      "moveFolderFailed": "تعذّر نقل هذه الملاحظات",
+      "banner": "هذه الملاحظة غير مخصّصة لأي حساب بعد.",
+      "notesHeading": "الملاحظات",
+      "summaryHeading": "الملخص بالذكاء الاصطناعي",
+      "transcriptHeading": "النص المفرَّغ"
+    },
     "folders": {
       "defaults": {
         "personal": "شخصي",
@@ -856,13 +1642,23 @@
       },
       "soon": "قريبًا",
       "folderName": "اسم المجلد",
+      "topLevel": "المستوى الأعلى",
       "couldNotCreate": "تعذر إنشاء المجلد",
       "couldNotRename": "تعذر إعادة تسمية المجلد",
+      "couldNotMove": "تعذّر نقل المجلد",
       "couldNotDelete": "تعذر حذف المجلد",
       "deleteTitle": "حذف المجلد؟",
       "deleteDescription": "سيؤدي هذا إلى حذف \"{{name}}\" وملاحظاتها البالغ عددها {{count}} بشكل دائم. لا يمكن التراجع عن هذا.",
       "deleteDescriptionEmpty": "سيؤدي هذا إلى حذف \"{{name}}\" بشكل دائم. لا يمكن التراجع عن هذا.",
-      "deleteConfirm": "حذف المجلد والملاحظات"
+      "deleteDescriptionSubfolders": "سيؤدي هذا إلى حذف \"{{name}}\" بشكل دائم، بما في ذلك {{subfolders}} و{{notes}}. لا يمكن التراجع عن هذا.",
+      "subfolderCount_zero": "{{count}} مجلدات فرعية",
+      "subfolderCount_one": "{{count}} مجلد فرعي",
+      "subfolderCount_two": "{{count}} مجلدان فرعيان",
+      "subfolderCount_few": "{{count}} مجلدات فرعية",
+      "subfolderCount_many": "{{count}} مجلدًا فرعيًا",
+      "subfolderCount_other": "{{count}} مجلد فرعي",
+      "deleteConfirm": "حذف المجلد والملاحظات",
+      "recordingInFolder": "يجري تسجيل “{{title}}” في هذا المجلد. أوقف التسجيل، ثم احذف المجلد."
     },
     "list": {
       "title": "الملاحظات",
@@ -896,7 +1692,9 @@
       "transcriptEmptyDescription": "ابدأ التسجيل وسيظهر هنا كل ما يُقال.",
       "startRecording": "بدء التسجيل",
       "generateSummary": "إنشاء ملخص بالذكاء الاصطناعي",
+      "generateWithTemplate": "إنشاء باستخدام {{template}}",
       "startWriting": "ابدأ الكتابة...",
+      "tabToLeave": "اضغط على Esc ثم Tab أو Shift+Tab للخروج من المحرر.",
       "staleIndicator": "تم تغيير المحتوى منذ التحسين",
       "transcript": "النص المفرَّغ",
       "notes": "ملاحظاتك",
@@ -930,7 +1728,125 @@
         "taskList": "قائمة مهام",
         "blockquote": "اقتباس",
         "table": "إدراج جدول"
-      }
+      },
+      "blocks": {
+        "groups": {
+          "basic": "أساسي",
+          "blocks": "كتل",
+          "style": "النمط",
+          "tools": "أدوات"
+        },
+        "slash": {
+          "heading": "عنوان {{level}}",
+          "bulletList": "قائمة نقطية",
+          "orderedList": "قائمة مرقمة",
+          "taskList": "مهمة بمربع اختيار",
+          "quote": "اقتباس",
+          "divider": "فاصل",
+          "table": "جدول",
+          "codeBlock": "كتلة تعليمات برمجية",
+          "codeHint": "تلوين الصيغة",
+          "noteLink": "ربط ملاحظة",
+          "noteLinkHint": "أو اكتب [[",
+          "toggle": "كتلة قابلة للطي",
+          "callout": "تنبيه: {{type}}",
+          "toc": "جدول المحتويات",
+          "mathBlock": "كتلة رياضية",
+          "inlineMath": "معادلة ضمن السطر",
+          "inlineMathHint": "أو اكتب $$x^2$$",
+          "emoji": "رمز تعبيري",
+          "emojiHint": "أو اكتب :smile:",
+          "highlight": "تمييز",
+          "subscript": "نص سفلي",
+          "superscript": "نص علوي",
+          "color": "لون النص: {{name}}",
+          "font": "الخط: {{name}}",
+          "ruby": "تعليق روبي",
+          "rubyHint": "القراءة فوق النص",
+          "align": "محاذاة: {{dir}}",
+          "find": "بحث واستبدال",
+          "invisible": "إظهار/إخفاء الأحرف غير المرئية"
+        },
+        "callout": {
+          "note": "ملاحظة",
+          "tip": "نصيحة",
+          "important": "مهم",
+          "warning": "تحذير",
+          "caution": "تنبيه"
+        },
+        "colors": {
+          "default": "افتراضي",
+          "red": "أحمر",
+          "orange": "برتقالي",
+          "yellow": "أصفر",
+          "green": "أخضر",
+          "blue": "أزرق",
+          "purple": "بنفسجي",
+          "gray": "رمادي"
+        },
+        "fonts": {
+          "default": "افتراضي",
+          "serif": "مذيّل",
+          "monospace": "ثابت العرض"
+        },
+        "align": {
+          "left": "يسار",
+          "center": "وسط",
+          "right": "يمين",
+          "justify": "ضبط"
+        },
+        "prompt": {
+          "latexBlock": "LaTeX، مثل \\sum_{i=1}^n x_i",
+          "latexInline": "LaTeX، مثل x^2",
+          "emoji": "اسم الرمز التعبيري، مثل rocket",
+          "reading": "القراءة، مثل かんじ",
+          "textReading": "النص|القراءة، مثل 漢字|かんじ",
+          "apply": "Enter للتطبيق · Esc للإلغاء",
+          "mathEdit": "Enter للحفظ · Esc للإلغاء · الفراغ يحذف"
+        },
+        "toolbar": {
+          "highlight": "تمييز",
+          "subscript": "نص سفلي",
+          "superscript": "نص علوي",
+          "color": "لون النص",
+          "font": "الخط",
+          "alignment": "المحاذاة",
+          "ruby": "نص روبي (القراءة فوق الأحرف)"
+        },
+        "find": {
+          "find": "بحث",
+          "replace": "استبدال",
+          "all": "الكل",
+          "previous": "السابق",
+          "next": "التالي",
+          "matchCase": "مطابقة حالة الأحرف",
+          "close": "إغلاق"
+        },
+        "link": {
+          "header": "ربط ملاحظة",
+          "empty": "اكتب عنوان ملاحظة…",
+          "create": "ربط بـ «{{title}}» (لا توجد ملاحظة بعد)",
+          "open": "فتح «{{title}}»",
+          "missing": "لا توجد ملاحظة بعنوان «{{title}}»"
+        },
+        "backlinks": {
+          "label": "مرتبطة من",
+          "more": "+{{count}} أخرى",
+          "untitled": "بلا عنوان"
+        },
+        "toc": {
+          "title": "المحتويات",
+          "empty": "أضف عناوين لإنشاء جدول المحتويات."
+        }
+      },
+      "lostNoteCopy": {
+        "title": "تعديلاتك الأخيرة في ملاحظة جديدة",
+        "description": "حُذفت “{{title}}” قبل حفظ تعديلاتك، لذا حُفظت في ملاحظة جديدة في «خاص».",
+        "open": "فتح الملاحظة"
+      },
+      "muteMic": "كتم الميكروفون",
+      "unmuteMic": "إلغاء كتم الميكروفون",
+      "micMuted": "الميكروفون مكتوم"
     },
     "participants": {
       "attendee": "حاضر",
@@ -939,6 +1855,25 @@
       "addPlaceholder": "إضافة حاضرين...",
       "typeEmail": "اكتب بريدًا إلكترونيًا لإضافته...",
       "me": "(أنا)"
+    },
+    "eventLink": {
+      "selectEvent": "اختيار حدث من التقويم",
+      "searchPlaceholder": "البحث عن حدث…",
+      "back": "رجوع",
+      "removeEvent": "إزالة حدث التقويم",
+      "allDay": "طوال اليوم",
+      "noEventsOnDay": "لا توجد أحداث في هذا اليوم",
+      "searchOtherDays": "ابحث للعثور على أحداث من أيام أخرى",
+      "outsideWindow": "يمكن ربط أحداث آخر {{days}} أيام فقط",
+      "noResults": "لا توجد أحداث مطابقة",
+      "noCalendar": "اربط تقويمًا من «التكاملات» لربط الأحداث",
+      "loadFailed": "تعذّر تحميل أحداث التقويم",
+      "join": "انضمام",
+      "calendar": "التقويم",
+      "openInGoogle": "فتح في Google Calendar",
+      "openInOutlook": "فتح في Outlook",
+      "linkedEvent": "حدث التقويم",
+      "unavailable": "هذا الحدث غير موجود في تقاويمك على هذا الجهاز"
     },
     "upload": {
       "title": "رفع ملف صوتي",
@@ -1004,7 +1939,8 @@
       "urlYoutubeBlocked": "يحظر YouTube التنزيلات من شبكتك مؤقتًا. حاول مرة أخرى بعد قليل.",
       "customEndpointInvalid": "نقطة نهاية التفريغ المخصصة غير مهيأة أو غير صالحة. قم بتحديثها في الإعدادات.",
       "streamingOnlyProvider": "هذا المزود يدعم التفريغ المباشر فقط. اختر مزودًا آخر لرفع الملفات وإعادة المحاولة.",
-      "diarizationWarning": "تعذر تطبيق تحديد المتحدثين. حُفظ النص المفرَّغ دون تسميات المتحدثين."
+      "diarizationWarning": "تعذر تطبيق تحديد المتحدثين. حُفظ النص المفرَّغ دون تسميات المتحدثين.",
+      "disabledByOrg": "تم تعطيل رفع الملفات الصوتية بواسطة مؤسستك."
     },
     "meeting": {
       "title": "ملاحظات الاجتماع",
@@ -1024,11 +1960,28 @@
       "systemAudioQuiet": {
         "title": "خفت صوت الاجتماع",
         "description": "لم يُسمع أي شخص منذ بضع دقائق. إذا كانت المكالمة لا تزال جارية، فتحقق من جهاز إخراج الصوت."
+      },
+      "externalAttendeesBlocked": "يضم هذا الاجتماع أشخاصًا من خارج مؤسستك. لا تسمح مؤسستك بتحويل هذا الاجتماع إلى نص.",
+      "externalAttendeesUnverifiable": "تعذّر على OpenWhispr التحقق من جميع المدعوين. لا تسمح مؤسستك بتحويل الاجتماعات إلى نص إلا إذا كانت داخلية.",
+      "externalAttendeesStopped": "توقف التسجيل لأن قائمة المدعوين تضم شخصًا من خارج مؤسستك. يمكنك متابعة تدوين الملاحظات.",
+      "internalAttendeesQuestion": "هل ينتمي جميع المشاركين في هذا الاجتماع إلى مؤسستك؟",
+      "internalAttendeesConfirm": "نعم، ابدأ",
+      "recordingDisabledByOrg": "تم تعطيل تسجيل الاجتماعات بواسطة مؤسستك.",
+      "stoppedSarvamKeyChanged": "توقف التسجيل لأن مفتاح واجهة برمجة التطبيقات لخدمة Sarvam قد تغيّر.",
+      "noteUnavailable": "لم تعد هذه الملاحظة متاحة، لذا لم يبدأ التسجيل.",
+      "stoppedAccountChanged": "توقف التسجيل لأنك سجّلت الخروج أو بدّلت الحساب.",
+      "stoppedPolicyUnresolved": "توقف التسجيل لأنه تعذّر التحقق من إعدادات مؤسستك.",
+      "stoppedWorkspaceChanged": "توقف التسجيل لأنك بدّلت مساحة العمل.",
+      "recordingCopy": {
+        "title": "نُقل التسجيل إلى ملاحظة جديدة",
+        "description": "حُذفت “{{title}}” أثناء التسجيل. يُحفظ النص المكتوب في ملاحظة جديدة في «خاص».",
+        "open": "فتح الملاحظة"
       }
     },
     "meetingPill": {
       "returnToNote": "العودة إلى التسجيل",
-      "waitingForMicrophone": "في انتظار الميكروفون"
+      "waitingForMicrophone": "في انتظار الميكروفون",
+      "micMuted": "الميكروفون مكتوم"
     },
     "empty": {
       "title": "لا توجد ملاحظات هنا بعد",
@@ -1050,7 +2003,13 @@
       "addCount_many": "إضافة {{count}} ملاحظةً",
       "addCount_other": "إضافة {{count}} ملاحظة",
       "noResults": "لا توجد ملاحظات مطابقة",
-      "noNotesAvailable": "لا توجد ملاحظات أخرى متاحة"
+      "noNotesAvailable": "لا توجد ملاحظات أخرى متاحة",
+      "notAdded_zero": "تعذّرت إضافة {{count}} ملاحظة",
+      "notAdded_one": "تعذّرت إضافة ملاحظة واحدة ({{count}})",
+      "notAdded_two": "تعذّرت إضافة ملاحظتين ({{count}})",
+      "notAdded_few": "تعذّرت إضافة {{count}} ملاحظات",
+      "notAdded_many": "تعذّرت إضافة {{count}} ملاحظة",
+      "notAdded_other": "تعذّرت إضافة {{count}} ملاحظة"
     },
     "context": {
       "moveToFolder": "نقل إلى مجلد",
@@ -1059,6 +2018,7 @@
       "searchFolders": "البحث في المجلدات...",
       "noResults": "لم يتم العثور على مجلدات",
       "newFolder": "مجلد جديد",
+      "newSubfolder": "مجلد فرعي جديد",
       "showInFileManager": "إظهار في {{manager}}",
       "openInObsidian": "فتح في Obsidian"
     },
@@ -1146,6 +2106,9 @@
         "actionFailed": "فشل الإجراء",
         "noEndpoint": "لم يتم تعيين عنوان URL لخادم مستضاف ذاتيًا. قم بتكوين واحد في الإعدادات.",
         "outputTruncated": "نفدت المساحة لدى نموذج الذكاء الاصطناعي قبل أن ينتهي، لذا بقيت الملاحظة كما هي.",
+        "outputSpentThinking": "استهلك نموذج الذكاء الاصطناعي كامل حد المخرجات في التفكير ولم يكتب أي ملاحظات، لذا بقيت الملاحظة كما هي. فعّل \"تعطيل مخرجات التفكير\" أو اختر نموذجًا يفكر أقل في الإعدادات ← النموذج اللغوي ← تنسيق الملاحظات، ثم حاول مرة أخرى.",
+        "outputSpentThinkingDisabled": "استهلك نموذج الذكاء الاصطناعي كامل حد المخرجات في التفكير ولم يكتب أي ملاحظات، رغم تفعيل \"تعطيل مخرجات التفكير\"، لذا بقيت الملاحظة كما هي. اختر نموذجًا آخر في الإعدادات ← النموذج اللغوي ← تنسيق الملاحظات.",
+        "outputSpentThinkingOtherModel": "استهلك نموذج الذكاء الاصطناعي كامل حد المخرجات في التفكير ولم يكتب أي ملاحظات، لذا بقيت الملاحظة كما هي. اختر نموذجًا يفكر أقل في الإعدادات ← النموذج اللغوي ← تنسيق الملاحظات.",
         "nothingToSummarize": "لا يوجد في هذه الملاحظة ما يمكن تلخيصه بعد، لذا بقي الملخص بالذكاء الاصطناعي كما هو.",
         "saveFailed": "تعذّر الحفظ. تأكد من أن لا شيء أطول من اللازم ثم حاول مرة أخرى."
       },
@@ -1159,6 +2122,11 @@
       "applied": "تم تحديث الملخص بالذكاء الاصطناعي باستخدام {{name}}"
     },
     "templates": {
+      "defaultLabel": "قالب الملخص الافتراضي",
+      "defaultHint": "استخدم هذا القالب لزر الملخص بعد الاجتماع.",
+      "defaultBadge": "افتراضي",
+      "saveBeforeDefault": "احفظ هذا القالب لتعيينه كقالب افتراضي.",
+      "defaultSaveFailed": "تعذّر تحديث القالب الافتراضي. حاول مرة أخرى.",
       "tab": "القوالب",
       "managerTitle": "القوالب والإجراءات",
       "manage": "إدارة القوالب...",
@@ -1209,6 +2177,7 @@
     },
     "speaker": {
       "you": "أنت",
+      "noteTaker": "كاتب الملاحظات",
       "them": "الطرف الآخر",
       "unknown": "متحدث غير معروف",
       "label": "المتحدث {{n}}",
@@ -1236,6 +2205,7 @@
         "finalizing": "جاري إنهاء تحديد المتحدثين…",
         "justYou": "أنت فقط",
         "assumedHint": "بافتراض 2 — قم بالتعديل إذا كان هناك المزيد",
+        "assumedHintAuto": "بافتراض 2 — يُكتشف الآخرون تلقائيًا",
         "speakersLabel": "المتحدثون",
         "labelToggle": "تسمية المتحدثين",
         "toggleAria": "تبديل تحديد المتحدثين لهذا التسجيل",
@@ -1268,9 +2238,10 @@
         "folders_many": "{{count}} مجلدًا",
         "folders_other": "{{count}} مجلد"
       },
+      "subfolders": "المجلدات الفرعية",
       "banner": {
         "title": {
-          "private": "مساحتك الشخصية"
+          "private": "مساحتك الخاصة"
         },
         "body": {
           "private": "احتفظ بملاحظات الاجتماع والأفكار والمسودات في مكان واحد — واسأل عن أي شيء في هذه المساحة."
@@ -1290,6 +2261,16 @@
       "applied": "حدّث المساعد «{{title}}»",
       "changed": "تغيّرت هذه الملاحظة بعد تعديل المساعد. لم يعد التراجع متاحًا.",
       "failed": "تعذّر التراجع عن التعديل. حاول مرة أخرى."
+    },
+    "folderMore": {
+      "more": "{{count}} أخرى",
+      "search": "البحث في {{count}} ملاحظات في {{folder}}",
+      "newest": "الأحدث أولاً",
+      "openFolder": "فتح المجلد",
+      "empty": "لا توجد ملاحظات مطابقة",
+      "loading": "جارٍ تحميل الملاحظات…",
+      "retry": "تعذر تحميل الملاحظات. حاول مجدداً",
+      "results": "{{count}} من {{total}} ملاحظات"
     }
   },
   "onboarding": {
@@ -1394,13 +2375,14 @@
         "description": "اختر الخيار الذي يناسب طريقة عملك.",
         "local": {
           "title": "على جهازك",
-          "description": "تفريغ محلي خاص بدون إنترنت. يتطلب مساحة خالية تبلغ {{minimumSpace}} جيجابايت على الأقل.",
+          "description": "تفريغ محلي خاص بدون إنترنت. يتطلب مساحة خالية تبلغ {{minimumSpace}} غيغابايت على الأقل.",
           "badge": "مجاني",
           "download": "تنزيل النماذج",
           "features": {
             "device": "يعمل على جهازك",
             "offline": "يعمل بدون إنترنت بعد الإعداد",
             "models": "اختر نماذج للإملاء والمساعد",
+            "setup": "إعداد مخصّص لهذا الحاسوب",
             "free": "مجاني للاستخدام إلى الأبد"
           }
         },
@@ -1454,9 +2436,13 @@
           "endpointNotFound": "لا توفر نقطة النهاية قائمة نماذج متوافقة مع OpenAI.",
           "transcriptionEndpointNotFound": "لا يستقبل هذا العنوان طلبات التفريغ الصوتي.",
           "modelNotFound": "النموذج المحدد غير متوفر من هذا المزود.",
+          "sarvamSeatBudgetExhausted": "بلغ حساب المستخدم الخاص بك في Sarvam AI حد الإنفاق المخصص له. ارفع الحد للمتابعة.",
+          "sarvamNoCredits": "لم يتبق أي رصيد في حسابك على Sarvam AI. أضف رصيدًا للمتابعة.",
           "providerStatus": "أعاد المزود رمز الحالة {{status}}.",
           "timeout": "انتهت مهلة اختبار الاتصال.",
-          "network": "تعذر الوصول إلى المزود."
+          "network": "تعذر الوصول إلى المزود.",
+          "invalidHeaders": "ترويسة HTTP غير صالحة. تحقق من الاسم والقيمة؛ لا يمكن تخصيص Content-Type وترويسات النقل.",
+          "redirected": "أعاد الخادم توجيه الطلب. أدخل العنوان الذي يُعيد التوجيه إليه."
         }
       },
       "local": {
@@ -1472,7 +2458,76 @@
         "downloadInProgress": "التنزيل قيد التقدم",
         "cancelDownload": "إلغاء تنزيل {{model}}",
         "downloads": "تنزيلات النماذج",
+        "verifying": "جارٍ التحقق",
         "installing": "جاري التثبيت"
+      },
+      "localSetup": {
+        "title": "نوصي بهذه الإعدادات",
+        "subtitle": "اخترناها لجهاز {{computer}} وللغة {{language}}. تعمل هذه النماذج على هذا الجهاز.",
+        "subtitleOrganizationText": "اخترناها لجهاز {{computer}} وللغة {{language}}. يعمل الإملاء على هذا الجهاز، أما الدردشة والملاحظات الذكية فتستخدم الخدمة التي اختارتها مؤسستك.",
+        "computer": {
+          "chip": "الشريحة",
+          "processor": "المعالج",
+          "memory": "الذاكرة",
+          "graphics": "الرسومات",
+          "builtIn": "مدمجة في الشريحة",
+          "memoryValue": "{{gb}} غيغابايت",
+          "mac": "Mac",
+          "windowsLaptop": "حاسوب Windows محمول",
+          "windowsDesktop": "حاسوب Windows مكتبي",
+          "linuxLaptop": "حاسوب Linux محمول",
+          "linuxDesktop": "حاسوب Linux مكتبي"
+        },
+        "rows": {
+          "dictation": "الإملاء",
+          "cleanup": "التنظيف",
+          "assistant": "المساعد"
+        },
+        "description": {
+          "dictation": "يحوّل صوتك إلى نص في أي تطبيق",
+          "cleanup": "يزيل كلمات الحشو ويصحح القواعد",
+          "assistant": "يجيب عن الأسئلة وينفّذ طلباتك"
+        },
+        "badge": {
+          "optional": "اختياري",
+          "cloud": "يُنصح بالسحابة"
+        },
+        "line": {
+          "requiredByOrganization": "مطلوب من مؤسستك",
+          "organizationModelsUnrunnable": "لا يعمل أي من النماذج التي وافقت عليها مؤسستك على هذا الكمبيوتر",
+          "languageNotLocal": "لا يدعم Whisper نسخ {{languages}}، لذا يكتشف اللغة بنفسه. يغطي موفّرو الخدمات السحابية مثل Sarvam AI لغات أكثر.",
+          "offToFit": "متوقف ليتسع في المساحة الحرة على هذا الحاسوب",
+          "failed": "تعذّر التنزيل. تحقّق من اتصالك وأعد المحاولة"
+        },
+        "unavailable": {
+          "notEnoughMemory": "الذاكرة غير كافية",
+          "exceedsMemory": "يتجاوز حدود ذاكرة هذا الحاسوب",
+          "memoryUnread": "تعذّر التحقق من الذاكرة",
+          "organization": "غير متاح على هذا الكمبيوتر",
+          "memoryMac": "يحتاج {{model}} إلى {{needed}} غيغابايت من الذاكرة، وفي جهاز Mac هذا {{have}} غيغابايت",
+          "memoryComputer": "يحتاج {{model}} إلى {{needed}} غيغابايت من الذاكرة، وفي هذا الحاسوب {{have}} غيغابايت",
+          "memoryUnreadLine": "يحتاج {{model}} إلى {{needed}} غيغابايت من الذاكرة. إذا كان في هذا الحاسوب هذا القدر، يمكنك تشغيله لاحقًا من الإعدادات"
+        },
+        "button": {
+          "download": "تنزيل النماذج",
+          "downloading": "جارٍ التنزيل",
+          "proceed": "متابعة",
+          "noSpace": "المساحة الحرة غير كافية"
+        },
+        "retry": "إعادة المحاولة",
+        "retryRow": "إعادة محاولة {{row}}",
+        "downloaded": "تم التنزيل",
+        "foot": {
+          "default": "يمكنك تغيير أي من هذه الإعدادات لاحقًا من الإعدادات.",
+          "dictationFailed": "يجب تنزيل الإملاء قبل المتابعة. أعد المحاولة أعلاه، أو ارجع واختر إعدادًا آخر.",
+          "dictationUnavailable": "لا يمكن تشغيل الإملاء على هذا الكمبيوتر بالنماذج التي وافقت عليها مؤسستك. ارجع واختر إعدادًا آخر.",
+          "finishesInBackground": "يستمر تنزيل الباقي بعد المتابعة، ويُشغَّل عندما يصبح جاهزًا.",
+          "failedStaysOff": "ما لم يُنزَّل يبقى متوقفًا. يمكنك إضافته لاحقًا من الإعدادات.",
+          "needsMac": "يتطلب هذا {{needed}} غيغابايت، وفي جهاز Mac هذا {{free}} غيغابايت حرة.",
+          "needsComputer": "يتطلب هذا {{needed}} غيغابايت، وفي هذا الحاسوب {{free}} غيغابايت حرة.",
+          "noSpaceMac": "يحتاج الإملاء إلى {{needed}} غيغابايت حرة، وفي جهاز Mac هذا {{free}} غيغابايت. حرّر بعض المساحة للمتابعة.",
+          "noSpaceComputer": "يحتاج الإملاء إلى {{needed}} غيغابايت حرة، وفي هذا الحاسوب {{free}} غيغابايت. حرّر بعض المساحة للمتابعة."
+        }
       }
     },
     "hotkey": {
@@ -1537,6 +2592,7 @@
       "failed": "تعذر التحقق من الوصول.",
       "microphone": "فعّل OpenWhispr ضمن الميكروفون.",
       "accessibility": "اسحب OpenWhispr إلى تسهيلات الاستخدام، ثم فعّله.",
+      "selectApp": "في «الخصوصية والأمن»، افتح System & App Protection Override واختر OpenWhispr.",
       "systemAudio": "فعّل OpenWhispr ضمن تسجيل صوت النظام فقط.",
       "screenContext": "اسحب OpenWhispr إلى تسجيل الشاشة وصوت النظام، ثم فعّله.",
       "settings": "فتح الإعدادات",
@@ -1555,7 +2611,7 @@
       },
       "examplesTitle": "أمثلة",
       "helper": "اختر شيئًا قصيرًا وطبيعيًا لقوله بصوت عالٍ",
-      "howItWorksDescription": "عندما تقول \"يا {{agentName}}\" متبوعًا بتعليمات، يُستبدل النص المحدد بالنتيجة بأمان. عند تفعيل اللصق التلقائي، تُلصق الإجابة عند موضع المؤشر في حقل قابل للكتابة؛ وإلا فتُفتح في لوحة المساعد العائمة.",
+      "howItWorksDescription": "عندما تقول \"يا {{agentName}}\" متبوعًا بتعليمات، يُستبدل النص المحدد بالنتيجة بأمان. أما الطلبات الأخرى فتُفتح في نافذة المساعد.",
       "howItWorksTitle": "كيف يعمل",
       "instructionMode": "التعليمات",
       "placeholder": "على سبيل المثال Jarvis، Nova، Atlas...",
@@ -1569,6 +2625,19 @@
     },
     "aiModels": {
       "description": "تنظيف النصوص المفرَّغة ومعالجة الأوامر وإصلاح الأخطاء مع الحفاظ على أسلوبك.",
+      "assemblyAiCleanup": {
+        "pickerOn": "التنقيح القياسي مضمّن في AssemblyAI Dictation.",
+        "pickerOff": "تنقيح النص متوقف. سيلصق OpenWhispr كلماتك الأصلية.",
+        "description": "يعيد AssemblyAI النص المنقح وكلماتك الأصلية معًا. أبقِ التنقيح مفعّلًا للصق النص المنقح، أو أوقفه للصق كلماتك الأصلية.",
+        "standard": "التنقيح القياسي للإملاء",
+        "included": "مضمّن في نموذج الإملاء. لا تحتاج إلى نموذج تنقيح منفصل.",
+        "advanced": "التنقيح المتقدم",
+        "summary": "المزوّد المحفوظ للتعليمات المخصصة والنبرة والأسلوب",
+        "advancedHelp": "يتولى AssemblyAI التنقيح القياسي. اختر المزوّد الذي يستخدمه OpenWhispr عندما تتطلب تعليماتك المخصصة أو النبرة والأسلوب تنقيحًا إضافيًا.",
+        "saved": "محفوظ",
+        "modelNeeded": "يلزم نموذج تنقيح محلي",
+        "modelHelp": "اختر نموذج تنقيح محليًا ونزّله لتطبيق النبرة أو التعليمات المخصصة. يتولى AssemblyAI التنقيح القياسي."
+      },
       "enableTextCleanup": "تمكين تنظيف النص",
       "enableTextCleanupDescription": "استخدم الذكاء الاصطناعي لإزالة كلمات الحشو، وإصلاح القواعد، وتنسيق علامات الترقيم",
       "modes": {
@@ -1595,6 +2664,14 @@
       "dataManagementTitle": "إدارة البيانات",
       "modelCache": "ذاكرة التخزين المؤقت للنماذج",
       "open": "فتح",
+      "retiredModels": {
+        "label": "النماذج المتوقفة",
+        "description": "لم تعد هذه النماذج متاحة لكنها ما زالت على القرص: {{models}}.",
+        "remove": "إزالة",
+        "confirmTitle": "هل تريد إزالة النماذج المتوقفة؟",
+        "confirmDescription": "يؤدي هذا إلى حذف ملفات النماذج التي لم يعد الكتالوج يوفرها. تبقى النماذج الأخرى التي تم تنزيلها.",
+        "failedDescription": "تعذرت إزالة بعض الملفات. ربما لا يزال أحد النماذج قيد الاستخدام؛ أعد تشغيل التطبيق وحاول مرة أخرى."
+      },
       "removeModels": {
         "confirmText": "حذف النماذج",
         "description": "يؤدي هذا إلى حذف جميع نماذج Whisper المخزنة مؤقتًا محليًا ({{path}}) وتحرير مساحة القرص. يمكنك تنزيلها مرة أخرى من منتقي النماذج.",
@@ -1671,10 +2748,10 @@
         "resetToDefault": "إعادة التعيين إلى {{hotkey}}",
         "title": "مفتاح اختصار الإملاء",
         "linuxPttPermissionTitle": "يتطلب وضع «اضغط مع الاستمرار للتحدث» إعدادًا إضافيًا",
-        "linuxPttPermissionDescription": "قم بتشغيل هذا الأمر وتسجيل الخروج/الدخول: sudo usermod -aG input $USER",
+        "linuxPttPermissionDescription": "شغّل هذا الأمر، ثم سجّل الخروج من حساب مستخدم Linux الخاص بك وسجّل الدخول مجددًا: sudo usermod -aG input $USER",
         "linuxPttSetupTitle": "يتطلب وضع «اضغط مع الاستمرار للتحدث» إعدادًا",
         "linuxPttSetupDescription": "يحتاج المستخدم الخاص بك إلى الوصول إلى أجهزة إدخال لوحة المفاتيح.",
-        "linuxPttSetupNote": "بعد تشغيل الأمر، قم بتسجيل الخروج وتسجيل الدخول مرة أخرى.",
+        "linuxPttSetupNote": "بعد تشغيل الأمر، سجّل الخروج من حساب مستخدم Linux الخاص بك، ثم سجّل الدخول مجددًا.",
         "hyprlandConfigWriteWarningTitle": "لن يتم حفظ اختصارات Hyprland بشكل دائم",
         "hyprlandConfigWriteWarningDescription": "لا يمكن لـ OpenWhispr الكتابة إلى {{path}}، لذلك لن تبقى الاختصارات بعد إعادة تحميل تكوين Hyprland. تأكد من وجود الملف وقابليته للكتابة.",
         "hyprlandUnbindDescription": "في Hyprland، يستحوذ OpenWhispr على الاختصار المحدد. سيتم فك أي ارتباط Hyprland موجود يستخدم مجموعة المفاتيح نفسها عندما يسجل OpenWhispr اختصاره."
@@ -1688,7 +2765,7 @@
       },
       "voiceAgentHotkey": {
         "title": "مفتاح اختصار المساعد الصوتي",
-        "description": "انطق أمرًا وسيستخدم المساعد ملاحظاتك وتقويمك وأدوات الويب. ستُلصق إجابته عند موضع المؤشر في حقل قابل للكتابة، أو تستبدل النص المحدد، أو تُفتح في اللوحة العائمة."
+        "description": "انطق طلبًا وسيجيب المساعد في نافذته الخاصة مستخدمًا ملاحظاتك وتقويمك وأدوات الويب. يُرسل النص الذي تحدده مسبقًا معه كسياق."
       },
       "microphone": {
         "description": "حدد جهاز الإدخال الذي تريد استخدامه للإملاء",
@@ -1708,6 +2785,9 @@
         "disableAllDescription": "كتم كل شيء باستثناء رسائل الخطأ",
         "meetingDetection": "اكتشاف الاجتماع",
         "meetingDetectionDescription": "إعلام عند اكتشاف اجتماع حتى تتمكن من بدء التسجيل",
+        "ignoredApps": "التطبيقات المتجاهلة",
+        "ignoredAppsDescription": "لا يعرض اكتشاف الاجتماعات تنبيهًا عندما تستخدم هذه التطبيقات الميكروفون",
+        "stopIgnoringApp": "إيقاف التجاهل",
         "calendarReminders": "تذكيرات التقويم",
         "calendarRemindersDescription": "إعلام عند اقتراب موعد بدء اجتماع مجدول"
       },
@@ -1847,6 +2927,8 @@
     "privacy": {
       "description": "اختر ما يحتفظ به OpenWhispr على هذا الجهاز.",
       "title": "الخصوصية",
+      "modelListUpdates": "تحديثات قائمة النماذج",
+      "modelListUpdatesDescription": "يتحقق كل 15 دقيقة من قائمة نماذج OpenWhispr العامة على GitHub بحثًا عن النماذج الجديدة والمتوقفة. تسري التغييرات بالكامل بعد إعادة التشغيل.",
       "dictationHistoryTitle": "سجل الإملاء",
       "meetingsTitle": "الاجتماعات",
       "storageTitle": "الصوت المخزن",
@@ -1872,6 +2954,15 @@
       "audioStorageFiles_other": "{{count}} ملف، {{size}}",
       "audioStorageEmpty": "لا توجد ملفات صوتية مخزنة",
       "clearAllAudio": "مسح كل الصوت",
+      "audioStorageHistoryFiles": "{{count}} ملفات في هذا السجل، {{size}}",
+      "audioStorageHistoryFiles_zero": "{{count}} ملفات في هذا السجل، {{size}}",
+      "audioStorageHistoryFiles_one": "{{count}} ملف في هذا السجل، {{size}}",
+      "audioStorageHistoryFiles_two": "{{count}} ملفان في هذا السجل، {{size}}",
+      "audioStorageHistoryFiles_few": "{{count}} ملفات في هذا السجل، {{size}}",
+      "audioStorageHistoryFiles_many": "{{count}} ملفًا في هذا السجل، {{size}}",
+      "audioStorageHistoryFiles_other": "{{count}} ملف في هذا السجل، {{size}}",
+      "audioStorageHistoryEmpty": "لا توجد ملفات صوتية في هذا السجل",
+      "clearHistoryAudio": "مسح الصوت",
       "clearAllAudioConfirm": "هل تريد حذف جميع الملفات الصوتية المخزنة؟ لا يمكن التراجع عن هذا.",
       "dataRetention": "حفظ سجل الإملاء",
       "dataRetentionDescription": "يحتفظ بقائمة إملاءاتك في السجل. عند إيقافه، تظل الإملاءات تُنسخ وتُلصق لكن لا تُحفظ. تُحفظ ملاحظات الاجتماعات دائمًا.",
@@ -1896,7 +2987,7 @@
       "selfHostedStreamingNote": "يتطلب خادمًا يدعم التفريغ المتدفق."
     },
     "llms": {
-      "title": "نماذج اللغة",
+      "title": "النموذج اللغوي",
       "description": "تكوين النماذج للتنظيف وتنسيق الملاحظات والدردشة",
       "tabs": {
         "dictationCleanup": "تنظيف الإملاء",
@@ -2003,11 +3094,364 @@
       "endpointUrl": "عنوان URL لنقطة النهاية",
       "serverUrl": "عنوان URL للخادم",
       "apiKeyOptional": "مفتاح API (اختياري)",
+      "headers": "ترويسات HTTP",
+      "headersHelp": "تُرسَل مع كل طلب إلى هذا الخادم، مثل مفتاح API تطلبه بوابة.",
+      "headerName": "اسم الترويسة",
+      "headerValue": "قيمة الترويسة",
+      "removeHeader": "إزالة",
+      "addHeader": "إضافة ترويسة",
+      "unauthorized": "رفض خادمك الطلب (401/403). تحقّق من الترويسات أدناه أو من إعدادات المصادقة في الخادم.",
+      "headerErrors": {
+        "missingName": "أدخل اسم الترويسة.",
+        "invalidName": "لا يمكن أن يحتوي اسم الترويسة على مسافات أو نقطتين أو فواصل أخرى.",
+        "reserved": "يضبط OpenWhispr هذه الترويسة بنفسه.",
+        "invalidValue": "تحتوي هذه القيمة على حرف لا يمكن أن تحمله الترويسة، مثل علامة اقتباس منحنية."
+      },
       "apiKeyHelp": "يُرسل كرمز Bearer. تشترك كل إعدادات خوادم النسخ في هذا المفتاح.",
       "modelHelp": "اختر نموذجًا يعرضه الخادم أو اكتب معرّفه. اتركه فارغًا لاستخدام النموذج الافتراضي للخادم.",
       "modelsUnavailable": "تعذّر عرض نماذج هذا الخادم. اكتب معرّف النموذج بدلًا من ذلك.",
       "meetingUrlHelp": "اتركه فارغًا لاستخدام خادم الإملاء.",
       "previewUnavailable": "تتطلب المعاينة المباشرة نموذجًا محليًا. يُعيد الخادم المستضاف ذاتيًا النص عند الإيقاف."
+    },
+    "billing": {
+      "addSeats": {
+        "title": "إضافة مقاعد",
+        "invoiceDate": "الفاتورة التالية · {{date}}",
+        "quantity": "المقاعد المراد إضافتها",
+        "decrease": "تقليل عدد المقاعد",
+        "increase": "زيادة عدد المقاعد",
+        "now": "الآن",
+        "after": "بعد الإضافة",
+        "inUse": "قيد الاستخدام",
+        "pending": "المقاعد المعلّقة",
+        "available": "متاحة",
+        "total": "إجمالي المقاعد",
+        "price": "السعر",
+        "perMonth": "{{price}} / مقعد / شهر",
+        "proration": "يُضاف إلى الفاتورة التالية",
+        "confirm_zero": "إضافة مقاعد: {{count}}",
+        "confirm_one": "إضافة مقاعد: {{count}}",
+        "confirm_other": "إضافة {{count}} مقعد",
+        "adding": "جارٍ الإضافة…",
+        "failure": "تعذر تأكيد تغيير المقاعد. جارٍ التحقق من العدد الحالي.",
+        "success": "إجمالي المقاعد في {{workspace}} الآن هو {{count}}.",
+        "limitReached": "بلغت مساحة العمل الحد الأقصى للمقاعد.",
+        "occupancyMinimum": "يجب ألا يقل إجمالي المقاعد عن {{minimum}} لتغطية المقاعد المشغولة.",
+        "previewFailed": "تعذر تحميل أسعار المقاعد.",
+        "confirm_two": "إضافة مقاعد: {{count}}",
+        "confirm_few": "إضافة {{count}} مقاعد",
+        "confirm_many": "إضافة {{count}} مقعدًا"
+      },
+      "free": {
+        "inviteTeammates": "دعوة زملاء الفريق",
+        "upgradeToBusiness": "الترقية إلى Business",
+        "proHint": "أنت وحدك؟ Pro بسعر {{price}} شهريًا.",
+        "viewPersonal": "عرض الخطة الشخصية",
+        "countFailed": "تعذّر التحقق من الأشخاص في مساحة العمل هذه."
+      },
+      "errors": {
+        "noTeammates": "ادعُ زميلًا قبل بدء Business."
+      },
+      "picker": {
+        "label": "الخطة المعروضة",
+        "personal": "شخصي",
+        "workspaces": "مساحات العمل",
+        "loadFailed": "تعذّر تحميل مساحات العمل"
+      },
+      "workspaceUnavailable": {
+        "title": "خطة مساحة العمل غير متاحة",
+        "description": "لم يتغيّر وصولك."
+      },
+      "tiles": {
+        "upgradeWorkspace": "ترقية مساحة عمل",
+        "createWorkspace": "إنشاء مساحة عمل"
+      },
+      "plans": {
+        "pricePerMonth": "{{price}} / شهر",
+        "pricePerMonthYearly": "{{price}} / شهر، تُدفع سنويًا",
+        "pricePerSeat": "{{price}} / مقعد / شهر",
+        "pricePerSeatYearly": "{{price}} / مقعد / شهر، تُدفع سنويًا",
+        "yourPlan": "خطتك",
+        "pro": {
+          "includes": "كل ما في Free، بالإضافة إلى",
+          "features": {
+            "unlimitedCloud": "تفريغ سحابي غير محدود",
+            "syncDevices": "مزامنة عبر الأجهزة",
+            "publicLinks": "روابط عامة للملاحظات",
+            "apiMcp": "وصول شخصي إلى API وMCP",
+            "mobileApp": "تطبيق الجوال"
+          }
+        },
+        "business": {
+          "includes": "كل ما في Pro، بالإضافة إلى",
+          "features": {
+            "workspaceRoles": "أدوار مساحة العمل وأعضاؤها",
+            "assistantMode": "وضع المساعد",
+            "chatOverData": "الدردشة حول بياناتك",
+            "prioritySupport": "دعم ذو أولوية"
+          }
+        },
+        "enterprise": {
+          "includes": "كل ما في Business، بالإضافة إلى",
+          "features": {
+            "managedCredits": "أرصدة API مُدارة",
+            "ssoCompliance": "SSO والامتثال",
+            "adminControls": "عناصر تحكم وسياسات المسؤول",
+            "dedicatedSupport": "دعم مخصص"
+          }
+        }
+      },
+      "personal": {
+        "blocks": {
+          "currentPlan": "الخطة الحالية",
+          "usage": "الاستخدام",
+          "billingDetails": "تفاصيل الفوترة"
+        },
+        "signedOut": {
+          "title": "لم يتم تسجيل الدخول",
+          "body": "سجّل الدخول لعرض خطتك."
+        },
+        "failed": {
+          "title": "الخطة غير متاحة",
+          "body": "لم يتغير وصولك."
+        },
+        "actions": {
+          "cancelTrial": "إلغاء الفترة التجريبية",
+          "cancelBusiness": "إلغاء Business",
+          "keepPlan": "الاحتفاظ بخطة {{plan}}",
+          "subscribePro": "الاشتراك في Pro",
+          "manageBilling": "إدارة الفوترة",
+          "updatePayment": "تحديث الدفع",
+          "cancelPro": "إلغاء Pro"
+        },
+        "usage": {
+          "cloudTranscription": "التفريغ السحابي",
+          "unlimited": "غير محدود",
+          "wordsValue": "{{used}} / {{limit}} كلمة",
+          "wordsLeft": "الكلمات المتبقية في آخر 7 أيام: {{remaining}}",
+          "rolling": "يُحتسب على آخر 7 أيام. النماذج المحلية ومفاتيح API الخاصة بك غير محدودة.",
+          "limitReached": "تم بلوغ الحد. النماذج المحلية ومفاتيح API الخاصة بك ما زالت تعمل."
+        },
+        "stores": {
+          "appStore": "App Store",
+          "playStore": "Google Play",
+          "unknown": "متجر التطبيقات على هاتفك"
+        },
+        "badges": {
+          "stripeTrial": "فترة تجريبية",
+          "trial_zero": "فترة تجريبية · الأيام المتبقية: {{count}}",
+          "trial_one": "فترة تجريبية · يتبقى {{count}} يوم",
+          "trial_two": "فترة تجريبية · الأيام المتبقية: {{count}}",
+          "trial_few": "فترة تجريبية · يتبقى {{count}} أيام",
+          "trial_many": "فترة تجريبية · يتبقى {{count}} يومًا",
+          "trial_other": "فترة تجريبية · يتبقى {{count}} يوم",
+          "pastDue": "متأخر السداد",
+          "cancelled": "ملغى",
+          "yearly": "سنوي",
+          "monthly": "شهري"
+        },
+        "price": {
+          "trialStarts": "تبدأ الفوترة في {{date}}",
+          "trialYearlyStarts": "فوترة سنوية اعتبارًا من {{date}}",
+          "free": "$0",
+          "billedYearly": "تدفع سنويًا"
+        },
+        "banners": {
+          "endingDated": {
+            "title": "تنتهي خطة {{plan}} في {{date}}",
+            "body": "يمكنك الاحتفاظ بخطتك من خلال بوابة الفوترة."
+          },
+          "ending": {
+            "title": "ستنتهي خطة {{plan}}",
+            "body": "يمكنك الاحتفاظ بخطتك من خلال بوابة الفوترة."
+          },
+          "paymentFailedRetry": {
+            "title": "فشل الدفع",
+            "body": "تُطبق حدود الخطة المجانية حتى إتمام الدفع. المحاولة التالية في {{date}}."
+          },
+          "coveredPastDue": {
+            "title": "{{workspace}} يغطيك بالفعل",
+            "body": "راجع الدفعة التي تعذرت في بوابة الفوترة."
+          },
+          "coveredPastDueUnnamed": {
+            "title": "مساحة عمل تغطيك بالفعل",
+            "body": "راجع الدفعة التي تعذرت في بوابة الفوترة."
+          },
+          "coveredStripeTrial": {
+            "title": "{{workspace}} يغطيك بالفعل",
+            "body": "ستتحول الفترة التجريبية لخطة Pro إلى اشتراك مدفوع عند انتهائها."
+          },
+          "coveredStripeTrialUnnamed": {
+            "title": "مساحة عمل تغطيك بالفعل",
+            "body": "ستتحول الفترة التجريبية لخطة Pro إلى اشتراك مدفوع عند انتهائها."
+          },
+          "coveredPaying": {
+            "title": "{{workspace}} يغطيك بالفعل",
+            "body": "ما زلت تدفع مقابل {{plan}}."
+          },
+          "coveredPayingUnnamed": {
+            "title": "مساحة عمل تغطيك بالفعل",
+            "body": "ما زلت تدفع مقابل {{plan}}."
+          },
+          "coveredStore": {
+            "title": "{{workspace}} يغطيك بالفعل",
+            "body": "يمكنك مراجعة عملية شراء {{plan}} في متجر التطبيقات على هاتفك."
+          },
+          "coveredStoreUnnamed": {
+            "title": "مساحة عمل تغطيك بالفعل",
+            "body": "يمكنك مراجعة عملية شراء {{plan}} في متجر التطبيقات على هاتفك."
+          },
+          "covered": {
+            "title": "{{workspace}} يغطيك",
+            "body": "مقعدك في مساحة العمل يمنحك استخدامًا غير محدود هنا أيضًا."
+          },
+          "coveredUnnamed": {
+            "title": "مساحة عمل تغطيك",
+            "body": "مقعدك في مساحة العمل يمنحك استخدامًا غير محدود هنا أيضًا."
+          },
+          "paymentFailed": {
+            "title": "فشل الدفع",
+            "body": "تُطبَّق حدود Free حتى تتم عملية الدفع."
+          },
+          "storeRenewalFailed": {
+            "title": "فشل التجديد",
+            "body": "متجر التطبيقات على هاتفك يعيد المحاولة. حدّث طريقة الدفع هناك."
+          },
+          "weeklyLimit": {
+            "title": "تم بلوغ الحد الأسبوعي",
+            "body": "يعود التفريغ السحابي تدريجيًا مع خروج الكلمات الأقدم من 7 أيام من الاحتساب. النماذج المحلية ومفاتيح API الخاصة بك ما زالت تعمل."
+          }
+        },
+        "details": {
+          "nextInvoice": "الفاتورة التالية",
+          "finalInvoice": "الفاتورة النهائية",
+          "firstInvoice": "الفاتورة الأولى",
+          "nextRetry": "محاولة الدفع التالية",
+          "amountDue": "المبلغ المستحق",
+          "ends": "ينتهي في",
+          "ended": "انتهى في",
+          "billingContact": "جهة اتصال الفوترة",
+          "periodEnds": "تنتهي الفترة الحالية",
+          "billedThrough": "الفوترة عبر",
+          "accessUntil": "الوصول حتى"
+        }
+      },
+      "workspace": {
+        "managedAccount": "حساب مُدار",
+        "billingDetails": "تفاصيل الفوترة",
+        "workspaceDetails": "تفاصيل مساحة العمل",
+        "badges": {
+          "trial_zero": "فترة تجريبية · الأيام المتبقية: {{count}}",
+          "trial_one": "فترة تجريبية · يتبقى {{count}} يوم",
+          "trial_two": "فترة تجريبية · الأيام المتبقية: {{count}}",
+          "trial_few": "فترة تجريبية · يتبقى {{count}} أيام",
+          "trial_many": "فترة تجريبية · يتبقى {{count}} يومًا",
+          "trial_other": "فترة تجريبية · يتبقى {{count}} يوم",
+          "trialUndated": "فترة تجريبية",
+          "pastDue": "متأخر السداد",
+          "unpaid": "غير مدفوع",
+          "incomplete": "غير مكتمل",
+          "cancelled": "ملغى",
+          "paused": "متوقف مؤقتًا"
+        },
+        "interval": {
+          "monthly": "شهري",
+          "annual": "سنوي"
+        },
+        "planLine": {
+          "seatPrice": "{{price}} لكل مقعد شهريًا",
+          "customPricing": "أسعار مخصصة",
+          "free": "$0",
+          "invoicedByOpenWhispr": "تصدر OpenWhispr الفواتير",
+          "paidBy": "تدفع {{workspace}}",
+          "personalApplies": "تنطبق خطتك الشخصية"
+        },
+        "actions": {
+          "manageBilling": "إدارة الفوترة",
+          "updatePayment": "تحديث الدفع",
+          "finishCheckout": "إكمال الدفع",
+          "keepPlan": "الاحتفاظ بـ {{plan}}",
+          "resubscribe": "إعادة الاشتراك",
+          "openConsole": "فتح وحدة التحكم",
+          "upgradeEnterprise": "الترقية إلى Enterprise",
+          "viewPersonal": "عرض الخطة الشخصية",
+          "copyEmail": "نسخ البريد الإلكتروني"
+        },
+        "banners": {
+          "ends": {
+            "title": "تنتهي {{plan}} في {{date}}",
+            "body": "يحتفظ أعضاؤك بـ {{plan}} حتى ذلك الحين."
+          },
+          "endsUndated": {
+            "title": "من المقرر أن تنتهي {{plan}}",
+            "body": "يحتفظ أعضاؤك بـ {{plan}} حتى نهاية الفترة الحالية."
+          },
+          "paymentFailed": {
+            "title": "فشل الدفع",
+            "body": "حدّث طريقة الدفع لاستعادة {{plan}} لأعضائك."
+          },
+          "paused": {
+            "title": "{{plan}} متوقفة مؤقتًا",
+            "body": "يستخدم أعضاؤك خططهم الشخصية حتى يتم الدفع."
+          },
+          "checkoutIncomplete": {
+            "title": "لم يكتمل الدفع",
+            "body": "أكمل الدفع لتفعيل {{plan}} لأعضائك."
+          },
+          "ended": {
+            "title": "انتهت {{plan}} في {{date}}",
+            "body": "عاد أعضاؤك إلى خططهم الشخصية."
+          },
+          "endedUndated": {
+            "title": "انتهت {{plan}}",
+            "body": "عاد أعضاؤك إلى خططهم الشخصية."
+          },
+          "memberPaymentProblem": {
+            "title": "توجد مشكلة في الدفع لدى {{workspace}}",
+            "body": "تنطبق خطتك الشخصية حتى يتم سداد دفعة مساحة العمل."
+          },
+          "memberPaused": {
+            "title": "خطة {{workspace}} متوقفة مؤقتًا",
+            "body": "تنطبق خطتك الشخصية حتى تعود."
+          }
+        },
+        "usage": {
+          "seats": "المقاعد",
+          "members": "الأعضاء",
+          "noSeatsLeft": "لا توجد مقاعد متبقية",
+          "noSeatsLeftWithInvites_zero": "لا توجد مقاعد متبقية · الدعوات المعلقة: {{count}}",
+          "noSeatsLeftWithInvites_one": "لا توجد مقاعد متبقية · دعوة معلقة واحدة ({{count}})",
+          "noSeatsLeftWithInvites_two": "لا توجد مقاعد متبقية · دعوتان معلقتان ({{count}})",
+          "noSeatsLeftWithInvites_few": "لا توجد مقاعد متبقية · {{count}} دعوات معلقة",
+          "noSeatsLeftWithInvites_many": "لا توجد مقاعد متبقية · {{count}} دعوة معلقة",
+          "noSeatsLeftWithInvites_other": "لا توجد مقاعد متبقية · {{count}} دعوة معلقة",
+          "pendingInvites_zero": "الدعوات المعلقة: {{count}}",
+          "pendingInvites_one": "دعوة معلقة واحدة ({{count}})",
+          "pendingInvites_two": "دعوتان معلقتان ({{count}})",
+          "pendingInvites_few": "{{count}} دعوات معلقة",
+          "pendingInvites_many": "{{count}} دعوة معلقة",
+          "pendingInvites_other": "{{count}} دعوة معلقة"
+        },
+        "details": {
+          "nextInvoice": "الفاتورة التالية",
+          "nextRetry": "محاولة الدفع التالية",
+          "amountDue": "المبلغ المستحق",
+          "billingContact": "جهة اتصال الفوترة",
+          "finalInvoice": "الفاتورة النهائية",
+          "firstInvoice": "أول فاتورة",
+          "ends": "تنتهي",
+          "ended": "انتهت",
+          "billing": "الفوترة",
+          "periodEnds": "تنتهي الفترة الحالية",
+          "workspace": "مساحة العمل",
+          "yourRole": "دورك",
+          "yourSeat": "مقعدك",
+          "managedBy": "يديرها",
+          "invoicedByOpenWhispr": "تصدر OpenWhispr الفواتير",
+          "paidSeat": "مقعد مدفوع",
+          "noPaidSeat": "لا يوجد مقعد مدفوع"
+        }
+      }
     }
   },
   "settings": {
@@ -2175,9 +3619,11 @@
     "close": "إغلاق"
   },
   "windows": {
-    "pttUnavailable": "مستمع مفاتيح OpenWhispr غير متوفر."
+    "pttUnavailable": "مستمع مفاتيح OpenWhispr غير متوفر.",
+    "listenerBlocked": "حظر Windows مستمع مفاتيح OpenWhispr، وقد تفعل برامج مكافحة الفيروسات ذلك. حتى تعيد تشغيل OpenWhispr، يستخدم الإملاء \"{{hotkey}}\" في وضع النقر، ويتوقف استمرار الضغط والاختصارات المكونة من مفاتيح التعديل فقط."
   },
   "common": {
+    "delete": "حذف",
     "continue": "متابعة",
     "retry": "إعادة المحاولة",
     "back": "رجوع",
@@ -2200,7 +3646,16 @@
     "unknownError": "حدث خطأ غير معروف",
     "copied": "تم النسخ",
     "skip": "تخطي",
+    "policyAccountChanged": "تغيّر حسابك، لذلك تم إيقاف هذه الإجابة.",
+    "policyBlocked": "لا تسمح مؤسستك بهذا على هذا الجهاز.",
+    "managedConfigAmbiguous": "إعداد مؤسستك المُدار غير متسق. اتصل بالمسؤول.",
     "resizePanel": "تغيير حجم اللوحة",
+    "managedDevice": "جهاز مُدار",
+    "managedDeviceAndWorkspace": "جهاز ومساحة عمل مُداران",
+    "deviceLocalOnly": "يستخدم هذا الجهاز المعالجة المحلية فقط. ميزات السحابة غير متاحة، حتى للحسابات التي سبق تسجيل الدخول إليها.",
+    "deviceSignInRequired": "تطلب مؤسستك تسجيل الدخول على هذا الجهاز.",
+    "devicePolicyInvalid": "تعذرت قراءة سياسة الجهاز أو أنها غير صالحة. تواصل مع المسؤول. لا يمكن استخدام OpenWhispr حتى تصحيح السياسة.",
+    "deviceWorkspaceUnavailable": "يتطلب هذا الجهاز معالجة محلية، لكن سياسة مساحة عمل الحساب المحفوظ غير متاحة. سجّل الخروج للمتابعة دون هذا الحساب، أو تواصل مع المسؤول.",
     "next": "التالي",
     "copy": "نسخ"
   },
@@ -2214,9 +3669,24 @@
       "requiresMacOS": "macOS {{version}}+",
       "unavailable": "غير متوفر"
     },
+    "browsedProviderHint": "لا يزال {{current}} قيد الاستخدام. اختر نموذجًا للتبديل إلى {{provider}}.",
+    "browsedCustomHint": "لا يزال {{current}} قيد الاستخدام. أدخل اسم نموذج للتبديل إلى نقطة النهاية المخصصة الخاصة بك.",
+    "customInUseHint": "لا تزال نقطة النهاية المخصصة الخاصة بك قيد الاستخدام. اختر نموذجًا للتبديل إلى {{provider}}.",
+    "providerUnavailable": "لا يمكن استخدام {{provider}} هنا. اختر نموذجًا للتبديل إلى مزود آخر.",
     "fallback": {
       "whisperModelDescription": "النموذج",
       "parakeetModelDescription": "نموذج NVIDIA Parakeet"
+    },
+    "sarvam": {
+      "outputMode": "وضع الإخراج",
+      "codemix": "لغات مختلطة (إبقاء الكلمات الإنجليزية بالحروف اللاتينية)",
+      "transcribe": "نسخ باللغة المنطوقة",
+      "verbatim": "نسخ حرفي",
+      "translate": "ترجمة إلى الإنجليزية",
+      "translit": "كتابة النطق بالحروف اللاتينية"
+    },
+    "elevenlabs": {
+      "keytermsNote": "يُرسل OpenWhispr الكلمات المؤهلة من قاموسك إلى ElevenLabs. وتزيد رسوم ElevenLabs بنسبة 20٪ عند تضمين هذه الكلمات."
     }
   },
   "cleanupPrompt": "التنظيف",
@@ -2311,7 +3781,8 @@
     "groups": {
       "app": "التطبيق",
       "aiModels": "نماذج الذكاء الاصطناعي",
-      "system": "النظام"
+      "system": "النظام",
+      "workspace": "مساحة العمل"
     },
     "sections": {
       "general": {
@@ -2332,7 +3803,7 @@
       },
       "llms": {
         "description": "نماذج الدردشة والتنظيف والملخصات",
-        "label": "النماذج اللغوية"
+        "label": "النموذج اللغوي"
       },
       "privacyData": {
         "description": "الخصوصية والأذونات والتحليلات",
@@ -2341,6 +3812,22 @@
       "system": {
         "description": "التحديثات والتخزين وأدوات المطورين",
         "label": "النظام"
+      },
+      "workspaceGeneral": {
+        "label": "عام",
+        "description": "اسم مساحة العمل وأيقونتها"
+      },
+      "workspacePeople": {
+        "label": "الأشخاص",
+        "description": "الأعضاء والفرق"
+      },
+      "workspaceTeamspaces": {
+        "label": "مساحات الفريق",
+        "description": "ملاحظات مشتركة"
+      },
+      "workspaceDeveloper": {
+        "label": "للمطورين",
+        "description": "مفاتيح API لمساحة العمل"
       }
     },
     "title": "الإعدادات"
@@ -2353,6 +3840,7 @@
     "settings": "الإعدادات",
     "support": "الدعم",
     "integrations": "التكاملات",
+    "accountMenu": "الحساب: {{name}}",
     "chat": "الدردشة",
     "collapse": "طي الشريط الجانبي",
     "expand": "توسيع الشريط الجانبي",
@@ -2413,10 +3901,29 @@
     "deleteConfirm": "سيتم حذف هذه المحادثة نهائيًا. لا يمكن التراجع عن هذا الإجراء.",
     "searchChats": "البحث في المحادثات",
     "inputPlaceholder": "اسأل عن أي شيء...",
+    "sourceNote": {
+      "from": "من",
+      "open": "فتح الملاحظة",
+      "deleted": "تم حذف هذه الملاحظة",
+      "deletedShort": "محذوفة",
+      "askAbout": "اسأل عن {{title}}..."
+    },
     "starters": {
       "todos": "اعرض مهامي الأخيرة",
       "meeting": "حضّرني لاجتماعي القادم"
-    }
+    },
+    "fork": "تفريع",
+    "forked": "محادثة متفرعة",
+    "forkedFrom": "متفرعة من \"{{title}}\"",
+    "forkFailed": "تعذّر تفريع هذه المحادثة",
+    "sendNotStarted": "هذه المحادثة مشغولة. لم تُرسل رسالتك. حاول مجددًا عند انتهاء الطلب الحالي.",
+    "openFailed": "لم تعد هذه المحادثة متاحة.",
+    "localModelDownloading": "لا يزال نموذج المساعد قيد التنزيل. ستعمل الدردشة عندما يصبح جاهزًا.",
+    "localModelMissing": "اختر نموذجًا لـ«الدردشة» في الإعدادات للدردشة على هذا الجهاز.",
+    "answering": "جارٍ الرد…",
+    "conversationCreateFailed": "تعذّر بدء المحادثة. أُعيد سؤالك إلى محادثة جديدة.",
+    "messageSaveFailed": "تعذّر حفظ هذه الرسالة. يُرجى المحاولة مرة أخرى.",
+    "conversationLoadFailed": "تعذّر تحميل هذه المحادثة. يُرجى المحاولة مرة أخرى."
   },
   "support": {
     "documentation": "الوثائق",
@@ -2447,6 +3954,12 @@
     "active": "تسريع GPU نشط",
     "ready": "تسريع GPU جاهز",
     "activating": "جاري تفعيل GPU...",
+    "activeBackend": "تسريع {{backend}} نشط",
+    "readyBackend": "تسريع {{backend}} جاهز",
+    "activatingBackend": "جاري تفعيل {{backend}}...",
+    "enableBackend": "تفعيل {{backend}}",
+    "cudaDescription": "تسريع CUDA لوحدات معالجة الرسومات NVIDIA المدعومة. يتطلب تعريف NVIDIA حديثًا ومتوافقًا.",
+    "vulkanDescription": "تسريع Vulkan لوحدات معالجة الرسومات المتوافقة من AMD وIntel وNVIDIA.",
     "activationFailed": "تسريع GPU غير متاح",
     "activationFailedDescription": "انتقل OpenWhispr إلى استخدام وحدة المعالجة المركزية (CPU) للتفريغ الصوتي.",
     "reasoningActivationFailedDescription": "انتقل OpenWhispr إلى استخدام وحدة المعالجة المركزية (CPU) للمعالجة.",
@@ -2547,6 +4060,8 @@
     },
     "start": "تدوين الملاحظات",
     "join": "انضمام وتفريغ صوتي",
+    "joinOnly": "الانضمام إلى الاجتماع",
+    "ignoreApp": "ليس اجتماعًا؟ لا تسأل بشأن {{app}}",
     "folders": {
       "choose": "اختيار مجلد الاجتماع",
       "search": "البحث عن مجلدات",
@@ -2575,11 +4090,13 @@
         "FOLDER_UNAVAILABLE": "هذا الموقع غير متاح. اختر مجلدًا آخر.",
         "SPACE_UNAVAILABLE": "هذا الموقع غير متاح. اختر مجلدًا آخر.",
         "FOLDER_NAME_REQUIRED": "أدخل اسم المجلد.",
-        "FOLDER_NAME_TAKEN": "يوجد مجلد بهذا الاسم في هذا الموقع.",
+        "FOLDER_NAME_TAKEN": "يوجد مجلد بهذا الاسم في هذه المساحة.",
         "CREATE_FAILED": "تعذر الإكمال. حاول مجددًا.",
         "LINKED_NOTE_CHANGED": "راجع الموقع، ثم انضم مجددًا.",
         "NOTE_UNAVAILABLE": "هذه الملاحظة غير متاحة. أعد المحاولة دون إنشاء بديل.",
-        "START_FAILED": "تعذر الإكمال. حاول مجددًا."
+        "START_FAILED": "تعذر الإكمال. حاول مجددًا.",
+        "POLICY_MEETING_RECORDING_DISABLED": "تم تعطيل تسجيل الاجتماعات بواسطة مؤسستك.",
+        "POLICY_UNRESOLVABLE": "لم يتم تحميل إعدادات مؤسستك بعد. حاول مرة أخرى بعد قليل."
       }
     }
   },
@@ -2598,7 +4115,9 @@
     "unreachable": "تعذّر الوصول إلى {{provider}}. تحقق من اتصالك.",
     "noResponse": "تعذّر الحصول على رد من {{provider}}. تحقق من مفتاح API واتصالك.",
     "unknown": "أعاد {{provider}} خطأ غير متوقع.",
-    "keyMissing": "لا يوجد مفتاح API مضبوط لـ {{provider}}. أضفه في الإعدادات ← النماذج اللغوية.",
+    "keyMissing": "لا يوجد مفتاح API مضبوط لـ {{provider}}. أضفه في الإعدادات ← النموذج اللغوي.",
+    "credentialChanged": "تغيّر مفتاح واجهة برمجة التطبيقات لخدمة {{provider}} قبل انتهاء النسخ. أعد المحاولة لاستخدام المفتاح الجديد.",
+    "settingsChanged": "تغيّرت إعدادات النسخ قبل انتهاء النسخ. أعد المحاولة.",
     "selfHosted": {
       "authFailed": "رفض خادمك مفتاح API.",
       "accessDenied": "رفض خادمك الوصول. قد لا يشمل المفتاح هذا النموذج.",
@@ -2613,7 +4132,9 @@
       "timeout": "استغرق خادمك وقتًا طويلاً للاستجابة.",
       "unreachable": "تعذّر الوصول إلى خادمك. تحقق من أنه قيد التشغيل.",
       "noResponse": "تعذّر الحصول على رد من خادمك. تحقق من مفتاح API الخاص به ومن أنه قيد التشغيل.",
-      "unknown": "أعاد خادمك خطأ غير متوقع."
+      "unknown": "أعاد خادمك خطأ غير متوقع.",
+      "invalidHeaders": "إحدى الترويسات المخصّصة لخادمك غير صالحة.",
+      "redirected": "أعاد خادمك توجيه الطلب. أدخل العنوان الذي يُعيد التوجيه إليه."
     },
     "openSettings": "فتح الإعدادات",
     "copyDetails": "نسخ التفاصيل",
@@ -2708,9 +4229,67 @@
       "saveChanges": "حفظ التغييرات",
       "saved": "تم حفظ النبرة والأسلوب",
       "cleanupOff": "تنظيف النص متوقف، لذلك لا تُطبَّق هذه النبرات على إملائك. لكن المساعد والمحادثات لا يزالان يستخدمانها.",
+      "customPrompt": "أنت تستخدم مطالبة تنظيف مخصصة، لذلك لا تُطبَّق هذه النبرات على إملائك. لكن المساعد والمحادثات لا يزالان يستخدمانها.",
       "turnOnCleanup": "تشغيل تنظيف النص",
       "enabled": "النبرات والأصوات مفعّلة",
       "enabledDescription": "يستخدم تنظيف النص والمساعد والمحادثات نبرتك لكل نوع من التطبيقات. عند الإيقاف، تُستخدم النبرة القياسية."
     }
+  },
+  "enterprise": {
+    "audio": {
+      "title": "إعداد صوت المؤسسة",
+      "description": "اضبط بيانات الاعتماد على هذا الجهاز واختبر اتصال الصوت الخاص بمؤسستك.",
+      "provider": "مزود الصوت",
+      "gateway": "بوابة الصوت",
+      "provisioned": "تم إعداد بيانات الاعتماد",
+      "credentialMissing": "بيانات الاعتماد مطلوبة",
+      "proxyCredentialFormat": "للوكيل، أدخل JSON يحتوي على username وpassword. للصوت، أدخل مفتاح API.",
+      "probeConsent": "أسمح باختبارات صوتية قصيرة قد تترتب عليها رسوم لدى المزود.",
+      "testBatch": "اختبار نسخ ملف صوتي",
+      "testRealtime": "اختبار اتصال الاجتماع",
+      "testPassed": "نجح اختبار الاتصال وأُبلغ المسؤول بالنتيجة.",
+      "testFailed": "فشل اختبار الاتصال.",
+      "setupFailed": "فشل الإعداد. تحقق من تسجيل الدخول والصلاحيات والشبكة.",
+      "saved": "حُفظت بيانات الاعتماد على هذا الجهاز.",
+      "operationUnavailable": "لم تضبط مؤسستك هذه العملية الصوتية.",
+      "certificateUnavailable": "حزمة شهادات المؤسسة غير متاحة.",
+      "partialUpload": "فشلت {{count}} مقاطع صوتية؛ النسخ غير مكتمل.",
+      "importBootstrap": "استيراد إعداد المؤسسة",
+      "importedBootstrap": "تم استيراد بيانات الاعتماد.",
+      "bootstrapNotFound": "لم يُعثر على ملف الإعداد.",
+      "checks": {
+        "authRejected": "رفض موفّر الصوت بيانات اعتماد هذا الجهاز. تحقق من المفتاح المُعدّ أو إعداد الهوية.",
+        "tlsFailed": "تعذّر التحقق من الاتصال الآمن. تحقق من شهادات مؤسستك.",
+        "proxyFailed": "فشل الاتصال عبر الوكيل الخاص بمؤسستك. تحقق من إعدادات الوكيل وبيانات اعتماده.",
+        "timeout": "لم يستجب موفّر الصوت في الوقت المحدد. تحقق من الشبكة أو الشبكة الافتراضية الخاصة (VPN).",
+        "credentialMissing": "لم يتم إعداد بيانات اعتماد يحتاجها هذا الاتصال على هذا الجهاز.",
+        "configChanged": "غيّرت مؤسستك إعداد الصوت هذا. أعد فتح الإعداد وحاول مرة أخرى.",
+        "protocolFailed": "ردّ موفّر الصوت بتنسيق لا يدعمه OpenWhispr. تحقق من النشر والبروتوكول.",
+        "networkFailed": "تعذّر الوصول إلى موفّر الصوت. تحقق من الشبكة والشبكة الافتراضية الخاصة (VPN) وخادم DNS.",
+        "secureStorageUnavailable": "لا يتوفر على هذا الجهاز تخزين آمن لبيانات الاعتماد. على Linux، ثبّت سلسلة مفاتيح (مثل GNOME Keyring أو KWallet) وافتح قفلها، ثم حاول مرة أخرى."
+      },
+      "errors": {
+        "ssoRequired": "تتطلب مؤسستك تسجيل الدخول الموحّد (SSO) الخاص بالشركة. سجّل الدخول عبر SSO وحاول مرة أخرى.",
+        "enterpriseRequired": "يتطلب الصوت المؤسسي خطة Enterprise نشطة لمساحة العمل هذه.",
+        "signInRequired": "انتهت صلاحية جلستك. سجّل الدخول مرة أخرى وأعد المحاولة.",
+        "accessDenied": "لا يمكن لحسابك إعداد الصوت لمساحة العمل هذه. تأكد من أنك عضو فيها وأنك في مساحة العمل الصحيحة.",
+        "rateLimited": "طلبات اختبار كثيرة جدًا. انتظر بضع دقائق وحاول مرة أخرى."
+      },
+      "bootstrapNotProtected": "يجب أن يكون ملف التهيئة مملوكًا لك وقابلًا للقراءة لك وحدك. اطلب من قسم تقنية المعلومات إعادة تسليمه.",
+      "bootstrapUnreadable": "لا يستطيع OpenWhispr قراءة ملف التهيئة. اطلب من قسم تقنية المعلومات جعله قابلًا للقراءة لحسابك.",
+      "bootstrapMismatch": "ملف التهيئة لا يطابق حسابك أو مساحة العمل هذه أو بيانات الاعتماد المُعدّة لها.",
+      "testLinkOtherWorkspace": "رابط الاختبار هذا لمساحة عمل أخرى. انتقل إلى مساحة العمل تلك وافتح الرابط مرة أخرى."
+    }
+  },
+  "affiliate": {
+    "remove": "إزالة رابط صانع المحتوى",
+    "haveLink": "هل لديك رابط منشئ محتوى؟",
+    "label": "رابط منشئ المحتوى (اختياري)",
+    "placeholder": "الصق رابط منشئ المحتوى",
+    "saved": "تم حفظ رابط منشئ المحتوى.",
+    "checking": "جارٍ التحقق من الرابط…",
+    "unavailable": "تعذر التحقق من الرابط. حاول مجددًا أو امسح الحقل للمتابعة.",
+    "privacy": "روابط منشئي المحتوى غير متاحة مع إعدادات التتبع الحالية. امسح الحقل للمتابعة.",
+    "review": "تم حفظ رابطك للمراجعة."
   }
 }

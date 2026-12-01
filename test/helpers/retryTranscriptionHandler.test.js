@@ -140,6 +140,7 @@ function buildFakeThis() {
     },
     environmentManager: {
       getCustomTranscriptionKey: () => selfHostedKey,
+      getSelfHostedSttHeaders: () => selfHostedHeaders,
     },
   };
   return new Proxy(target, {
@@ -148,6 +149,7 @@ function buildFakeThis() {
 }
 
 let selfHostedKey = "sk-lan";
+let selfHostedHeaders = "";
 let retryHandler;
 test.before(() => {
   delete require.cache[handlersModulePath];
@@ -180,7 +182,7 @@ test("retry: self-hosted posts to the configured server with the saved key", asy
   assert.equal(result.success, true);
   assert.equal(fetches.length, 1);
   assert.equal(fetches[0].url, "http://192.168.1.20:8000/v1/audio/transcriptions");
-  assert.equal(fetches[0].init.headers.Authorization, "Bearer sk-lan");
+  assert.equal(fetches[0].init.headers.authorization, "Bearer sk-lan");
   assert.equal(fetches[0].init.body.get("model"), "whisper-1");
   assert.equal(fetches[0].init.body.get("language"), "de");
 });
@@ -432,7 +434,7 @@ test("upload: self-hosted sends the model and key but never a language", async (
   assert.equal(result.success, true);
   assert.equal(result.text, "transcribed");
   assert.equal(fetches[0].url, "http://192.168.1.20:8000/v1/audio/transcriptions");
-  assert.equal(fetches[0].init.headers.Authorization, "Bearer sk-lan");
+  assert.equal(fetches[0].init.headers.authorization, "Bearer sk-lan");
   const body = fetches[0].init.body.toString();
   assert.match(body, /name="model"\r\n\r\nwhisper-1/);
   assert.doesNotMatch(body, /name="language"/);

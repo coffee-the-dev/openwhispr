@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Check, Loader2, Sparkles, Users, X } from "../icons";
+import { Check, Loader2, MicOff, Sparkles, Users, X } from "../icons";
 import { useStickToBottom } from "../../hooks/useStickToBottom";
 import { Popover, PopoverTrigger, PopoverContent } from "../ui/popover";
 import { Toggle } from "../ui/toggle";
@@ -12,6 +12,7 @@ import {
   isSelfSideSegment,
   isTranscriptSpeakerLocked,
   isYouSpeakerName,
+  resolveMappedSpeakerName,
   resolveSegmentSpeakerName,
   type TranscriptSpeakerStatus,
 } from "../../utils/transcriptSpeakerState";
@@ -496,10 +497,12 @@ function SpeakerLabel({
   speakerId,
   segment,
   resolvedName,
+  isNameFromMapping,
   speakerProfiles,
   participants,
   colorIdx,
   isOriginallyYou,
+  recorderLabel,
   self,
   onMap,
   onConfirm,
@@ -509,10 +512,12 @@ function SpeakerLabel({
   speakerId: string;
   segment: TranscriptSegment;
   resolvedName?: string;
+  isNameFromMapping: boolean;
   speakerProfiles?: SpeakerProfileLite[];
   participants?: Array<{ email: string; displayName: string | null }>;
   colorIdx: number;
   isOriginallyYou: boolean;
+  recorderLabel: string;
   self?: "offer" | "exclude";
   onMap?: (speakerId: string, name: string, email?: string | null, profileId?: number) => void;
   onConfirm?: (speakerId: string, name: string, profileId: number) => void;
@@ -538,7 +543,9 @@ function SpeakerLabel({
     return (
       <span className="group inline-flex items-center gap-1 mb-0.5 px-1">
         <span dir="auto" className="text-[11px] font-medium italic text-muted-foreground/70">
-          {segment.suggestedName}
+          {isYouSpeakerName(segment.suggestedName!, t("notes.speaker.you"))
+            ? recorderLabel
+            : segment.suggestedName}
         </span>
         <button
           onClick={() =>
@@ -558,11 +565,17 @@ function SpeakerLabel({
     );
   }
 
+  // A "You" stored on the segment was named where the note was recorded, so it
+  // is the recorder; a "You" from this device's own mappings is the viewer.
+  const shownName =
+    resolvedName && !isNameFromMapping && isYouSpeakerName(resolvedName, t("notes.speaker.you"))
+      ? recorderLabel
+      : resolvedName;
   const displayLabel =
-    resolvedName ||
+    shownName ||
     segment.speakerName ||
     (isOriginallyYou
-      ? t("notes.speaker.you")
+      ? recorderLabel
       : t("notes.speaker.label", { n: getSpeakerNumber(speakerId) }));
   const isUnmapped = !resolvedName && !segment.speakerName;
 
@@ -787,12 +800,14 @@ export function SelectionBar({
 interface SegmentRowProps {
   segment: TranscriptSegment;
   selfSide: boolean;
+  recorderLabel: string;
   sameSpeaker: boolean;
   isFirst: boolean;
   isNewest: boolean;
   colorIdx: number;
   isSelected: boolean;
   activeName?: string;
+  isNameFromMapping: boolean;
   matchedProfile?: SpeakerProfileLite;
   speakerProfiles?: SpeakerProfileLite[];
   participants?: Array<{ email: string; displayName: string | null }>;
@@ -817,12 +832,14 @@ interface SegmentRowProps {
 const SegmentRow = memo(function SegmentRow({
   segment,
   selfSide,
+  recorderLabel,
   sameSpeaker,
   isFirst,
   isNewest,
   colorIdx,
   isSelected,
   activeName,
+  isNameFromMapping,
   matchedProfile,
   speakerProfiles,
   participants,
@@ -852,16 +869,18 @@ const SegmentRow = memo(function SegmentRow({
     !isYouSpeakerName(matchedProfile.display_name, t("notes.speaker.you"), userName) &&
     !!onAttachSpeakerEmail;
 
-  const labelElement = hasSpeaker && (
+  const labelElement = hasSpeaker ? (
     <div className="flex items-center gap-1">
       <SpeakerLabel
         speakerId={segment.speaker!}
         segment={segment}
         resolvedName={activeName}
+        isNameFromMapping={isNameFromMapping}
         speakerProfiles={speakerProfiles}
         participants={participants}
         colorIdx={colorIdx}
         isOriginallyYou={isOriginallyYou}
+        recorderLabel={recorderLabel}
         self={self}
         onMap={onMapSpeaker}
         onConfirm={onConfirmSuggestion}
@@ -878,7 +897,13 @@ const SegmentRow = memo(function SegmentRow({
         />
       )}
     </div>
-  );
+  ) : segment.source === "mic" ? (
+    <span className="text-[11px] font-medium mb-0.5 px-1.5" dir="auto">
+      {activeName && !isYouSpeakerName(activeName, t("notes.speaker.you"))
+        ? activeName
+        : recorderLabel}
+    </span>
+  ) : null;
 
   return (
     <div
@@ -949,6 +974,7 @@ interface MeetingTranscriptChatProps {
   sessionDiarizationEnabled?: boolean;
   sessionExpectedCount?: number;
   userTouchedStepper?: boolean;
+  liveSpeakerDetectionActive?: boolean;
   onSetSessionDiarizationEnabled?: (enabled: boolean) => void;
   onSetSessionExpectedCount?: (count: number) => void;
   onMapSpeaker?: (
@@ -964,6 +990,10 @@ interface MeetingTranscriptChatProps {
   /** Shown above a finished meeting's transcript, e.g. to detect speakers again. */
   toolbar?: ReactNode;
   contentClassName?: string;
+  /** Label for the recorder's own lines; "You" unless the note is someone else's. */
+  recorderLabel?: string;
+  /** The live recording's microphone is muted; system audio is still transcribed. */
+  micMuted?: boolean;
 }
 
 export function MeetingTranscriptChat({
@@ -981,6 +1011,7 @@ export function MeetingTranscriptChat({
   sessionDiarizationEnabled = true,
   sessionExpectedCount = 2,
   userTouchedStepper = false,
+  liveSpeakerDetectionActive = false,
   onSetSessionDiarizationEnabled,
   onSetSessionExpectedCount,
   onMapSpeaker,
@@ -990,6 +1021,8 @@ export function MeetingTranscriptChat({
   onToggleSelect,
   toolbar,
   contentClassName,
+  recorderLabel: recorderLabelProp,
+  micMuted = false,
 }: MeetingTranscriptChatProps) {
   const { t } = useTranslation();
   const userName = useSettingsStore((s) => s.userName);
@@ -1034,11 +1067,13 @@ export function MeetingTranscriptChat({
   // Per-segment derivations hoisted out of the row map: rows receive them as
   // stable props, so partial ticks (which change neither input) skip every row.
   const youLabel = t("notes.speaker.you");
+  const recorderLabel = recorderLabelProp ?? youLabel;
   const rowMeta = useMemo(
     () =>
       segments.map((segment) => ({
-        key: getEffectiveSpeakerKey(segment, speakerMappings),
+        key: `${getEffectiveSpeakerKey(segment, speakerMappings)}`,
         activeName: resolveSegmentSpeakerName(segment, speakerMappings),
+        isNameFromMapping: !!resolveMappedSpeakerName(segment, speakerMappings),
         selfSide: isSelfSideSegment(segment, speakerMappings, youLabel, userName),
       })),
     [segments, speakerMappings, youLabel, userName]
@@ -1071,13 +1106,24 @@ export function MeetingTranscriptChat({
     return map;
   }, [speakerProfiles]);
 
+  const micMutedStatus = isRecording && micMuted && (
+    <span
+      role="status"
+      className="flex items-center gap-1 rounded-md bg-amber-500/12 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-400"
+    >
+      <MicOff size={12} className="shrink-0" />
+      {t("notes.editor.micMuted")}
+    </span>
+  );
+
   if (!hasContent) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 flex items-center justify-center px-5">
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 px-5">
           <p className="text-xs text-muted-foreground/70 select-none">
             {t("notes.editor.conversationWillAppear")}
           </p>
+          {micMutedStatus}
         </div>
       </div>
     );
@@ -1119,10 +1165,17 @@ export function MeetingTranscriptChat({
               </span>
               {showAssumedHint && (
                 <span className="text-muted-foreground truncate">
-                  {t("notes.speaker.pill.assumedHint")}
+                  {/* The capture device can be active while the room is silent or
+                      the identification model is unavailable. */}
+                  {t(
+                    liveSpeakerDetectionActive
+                      ? "notes.speaker.pill.assumedHintAuto"
+                      : "notes.speaker.pill.assumedHint"
+                  )}
                 </span>
               )}
             </div>
+            {micMutedStatus}
             <div className="flex-1" />
             {!isDiarizing && sessionDiarizationEnabled && (
               <div className="flex items-center gap-1.5">
@@ -1170,7 +1223,7 @@ export function MeetingTranscriptChat({
             {virtualizer.getVirtualItems().map((virtualItem) => {
               const i = virtualItem.index;
               const segment = segments[i];
-              const { key, activeName, selfSide } = rowMeta[i];
+              const { key, activeName, isNameFromMapping, selfSide } = rowMeta[i];
               const isSystemSpeaker = !!segment.speaker && !selfSide;
               return (
                 <div
@@ -1189,14 +1242,21 @@ export function MeetingTranscriptChat({
                   <SegmentRow
                     segment={segment}
                     selfSide={selfSide}
+                    recorderLabel={recorderLabel}
                     sameSpeaker={
-                      i > 0 && rowMeta[i - 1].key === key && rowMeta[i - 1].selfSide === selfSide
+                      i > 0 &&
+                      rowMeta[i - 1].key === key &&
+                      rowMeta[i - 1].selfSide === selfSide &&
+                      (rowMeta[i - 1].isNameFromMapping === isNameFromMapping ||
+                        !isYouSpeakerName(activeName ?? "", youLabel) ||
+                        recorderLabel === youLabel)
                     }
                     isFirst={i === 0}
                     isNewest={i === segments.length - 1}
                     colorIdx={isSystemSpeaker ? (colorByKey.get(key) ?? 0) : 0}
                     isSelected={selectedSegmentIds?.has(segment.id) ?? false}
                     activeName={activeName}
+                    isNameFromMapping={isNameFromMapping}
                     matchedProfile={activeName ? profilesByName.get(activeName) : undefined}
                     speakerProfiles={speakerProfiles}
                     participants={participants}

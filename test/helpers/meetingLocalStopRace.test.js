@@ -69,6 +69,7 @@ function harness() {
     let meetingLocalLanguage = null;
     let meetingLocalTranscribePromise = null;
     let meetingDiarizationSegments = [];
+    let meetingLiveIdentifications = [];
     let meetingNoteId = null;
     let meetingSpeakerIndexBase = 0;
     let meetingStartedAt = null;
@@ -82,6 +83,7 @@ function harness() {
     const noop = () => {};
     const asyncNoop = async () => {};
     const clearMeetingSystemAudioSilenceTimer = noop;
+    const setMeetingSystemAudioStrategy = noop;
     const stopMeetingSystemAudioWatchdog = noop;
     const armMeetingSystemAudioSilenceTimer = noop;
     const startMeetingSystemAudioWatchdog = noop;

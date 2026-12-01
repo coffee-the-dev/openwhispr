@@ -7,6 +7,7 @@ import { PermissionGuideOverlay } from "./components/onboarding/PermissionGuideO
 import BackgroundModelDownloadTray from "./components/onboarding/BackgroundModelDownloadTray.tsx";
 import { useControlPanelWindowDrag } from "./hooks/useControlPanelWindowDrag";
 import { useTheme } from "./hooks/useTheme";
+import { useSettingsStore } from "./stores/settingsStore";
 import { resolveSettledControlPanelWindowMode } from "./utils/controlPanelWindowMode.ts";
 import { isControlPanelWindow } from "./utils/windowContext.ts";
 
@@ -39,6 +40,15 @@ function MainApp() {
   const isDictationPanel = !isControlPanel;
   // Covers every surface this window hosts: onboarding and the panel.
   useControlPanelWindowDrag(isControlPanel);
+
+  useEffect(() => {
+    // Dictation supplies startup preferences, including on a hidden launch.
+    // Opening the control panel can retry a destination that was unavailable.
+    const { noteFilesEnabled, noteFilesPath } = useSettingsStore.getState();
+    void window.electronAPI?.noteFilesSetEnabled?.(noteFilesEnabled, noteFilesPath || undefined, {
+      startup: true,
+    });
+  }, []);
 
   useEffect(() => {
     if (isControlPanel) {

@@ -72,6 +72,15 @@ function createMappingRecorder(existingMappings) {
     removeSpeakerMapping: (noteId, speakerId) => {
       calls.remove.push({ noteId, speakerId });
     },
+    // Same order as the real one: every old key goes before any destination is written.
+    remapSpeakers(noteId, changes) {
+      for (const { previousId, speakerId } of changes) {
+        if (previousId !== speakerId) this.removeSpeakerMapping(noteId, previousId);
+      }
+      for (const { speakerId, profileId, displayName } of changes) {
+        this.setSpeakerMapping(noteId, speakerId, profileId, displayName);
+      }
+    },
   };
   return { calls, databaseManager };
 }
@@ -298,8 +307,17 @@ test("a stopped session's diarization reserves its speaker ids until its result 
   const DiarizationManager = loadDiarizationManager();
   const speakerEmbeddings = require("../../src/helpers/speakerEmbeddings");
   t.mock.method(speakerEmbeddings, "isAvailable", () => true);
-  t.mock.method(speakerEmbeddings, "extractEmbedding", async () => new Float32Array([1, 0]));
-  t.mock.method(speakerEmbeddings, "computeCentroid", (embeddings) => embeddings[0]);
+  t.mock.method(
+    speakerEmbeddings,
+    "extractClusterCentroids",
+    async (_wav, segments) =>
+      new Map(
+        [...new Set(segments.map((s) => s.speaker))].map((speaker, i) => [
+          speaker,
+          new Float32Array(i === 0 ? [1, 0] : [0, 1]),
+        ])
+      )
+  );
 
   let releaseDiarization;
   const diarizationGate = new Promise((resolve) => {

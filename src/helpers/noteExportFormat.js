@@ -291,18 +291,33 @@ function buildNoteMarkdown(note, ctx, stem) {
   return `${frontmatter}\n\n${parts.join("\n\n")}\n`;
 }
 
+// An upload whose text lives only in its transcript: exporting a note file
+// would leave a blank <title>.md beside the transcript, so only the transcript
+// file is written (flagged `transcript_only`, so import can rebuild the note from it).
+function isTranscriptOnly(note) {
+  const blank = (value) => !String(value ?? "").trim();
+  return (
+    note.note_type === "upload" &&
+    blank(note.content) &&
+    blank(note.enhanced_content) &&
+    parseSegments(note).some((seg) => !blank(seg.text))
+  );
+}
+
 function buildTranscriptMarkdown(note, ctx, stem) {
   const segments = parseSegments(note);
   const type = mapNoteType(note.note_type);
+  const transcriptOnly = isTranscriptOnly(note);
   const frontmatter = buildFrontmatter([
     ...commonFrontmatter(note, ctx, type),
     ["duration", resolveDuration(note, segments)],
     ["participants", resolveParticipants(note, segments, ctx.speakerMappings)],
     ["calendar_event", formatCalendarEvent(ctx.calendarEvent)],
     ["tags", buildTags(ctx.baseTag ?? DEFAULT_BASE_TAG, type, "transcript")],
-    ["summary", wikilink(stem)],
+    transcriptOnly ? ["transcript_only", "true", { raw: true }] : ["summary", wikilink(stem)],
   ]);
   const turns = formatMdTurns(note, segments, ctx.speakerMappings || {}).trimEnd();
+  if (transcriptOnly) return `${frontmatter}\n\n${turns}\n`;
   return `${frontmatter}\n\nRelated: ${wikilink(stem, note.title || stem)}\n\n${turns}\n`;
 }
 
@@ -359,6 +374,7 @@ module.exports = {
   formatLocalDate,
   formatLocalDateTime,
   formatUtcDateTime,
+  isTranscriptOnly,
   legacySlug,
   legacyTranscriptFileName,
   mapNoteType,

@@ -83,6 +83,20 @@ export function clearPendingLocalModels() {
   localStorage.removeItem(PENDING_LOCAL_MODELS_KEY);
 }
 
+/**
+ * Drops every remembered pick and the flag that lets the tray apply them, so a
+ * pick left behind can't switch a model back on after its models were removed.
+ */
+export function discardPendingLocalSetup() {
+  clearPendingLocalModels();
+  localStorage.removeItem("localSetupPending");
+}
+
+/** A download stopped by hand (Settings' cancel): nothing should activate it later. */
+export function forgetPendingLocalModelById(modelId: string) {
+  for (const kind of ["dictation", "assistant"] as const) forgetPendingLocalModel(kind, modelId);
+}
+
 export function hasPendingLocalModels() {
   return Object.keys(readPendingLocalModels()).length > 0;
 }

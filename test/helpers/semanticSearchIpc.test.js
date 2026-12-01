@@ -1,6 +1,9 @@
+const { withDevicePolicy } = require("./harness/devicePolicy");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
+// Loaded before this file's Electron stub: the real database for the scope test below.
+const { createDb } = require("./harness/db.js");
 
 // Registers the real handler closures against a fake `this` (the scaffolding
 // from granolaImportIpc.test.js) so the semantic-search handlers run their real
@@ -67,6 +70,19 @@ function anything() {
 const KEYWORD_NOTE = { id: 1, title: "Keyword" };
 let lifecycle = null;
 let target;
+let databaseCalls = { searchNotes: [], getNoteIdsInScope: [] };
+const fakeDatabase = {
+  searchNotes: (...args) => {
+    databaseCalls.searchNotes.push(args);
+    return [KEYWORD_NOTE];
+  },
+  getNoteIdsInScope: (...args) => {
+    databaseCalls.getNoteIdsInScope.push(args);
+    return [1, 2];
+  },
+  getNote: (id) => ({ id, title: "Semantic" }),
+  saveNote: () => ({ success: true, note: { id: 7, title: "Saved" } }),
+};
 
 test.before(() => {
   delete require.cache[handlersModulePath];
@@ -75,17 +91,14 @@ test.before(() => {
   target = {
     getSemanticSearch: () => lifecycle,
     notifyVectorChanges: Ctor.prototype.notifyVectorChanges,
-    databaseManager: {
-      searchNotes: () => [KEYWORD_NOTE],
-      getNoteIdsInScope: () => [1, 2],
-      getNote: (id) => ({ id, title: "Semantic" }),
-      saveNote: () => ({ success: true, note: { id: 7, title: "Saved" } }),
-    },
+    databaseManager: fakeDatabase,
   };
   Ctor.prototype.setupHandlers.call(
-    new Proxy(target, {
-      get: (value, property) => (property in value ? value[property] : anything()),
-    })
+    withDevicePolicy(
+      new Proxy(target, {
+        get: (value, property) => (property in value ? value[property] : anything()),
+      })
+    )
   );
 });
 

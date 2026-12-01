@@ -31,9 +31,13 @@ import ControlPanelTopBar from "./ControlPanelTopBar";
 import { useControlPanelNavItems, type ControlPanelView } from "./controlPanelNav";
 import {
   DEFAULT_INTEGRATIONS_SECTION,
+  INTEGRATIONS_SECTIONS,
   type IntegrationsSection,
 } from "./integrations/integrationsSections";
-import { navigateMeetingNotification } from "./meetingNotificationNavigation";
+import {
+  navigateAndLoadMeetingNote,
+  navigateMeetingNotification,
+} from "./meetingNotificationNavigation";
 import MeetingRecordingMount from "./MeetingRecordingMount";
 import MeetingRecordingPill from "./notes/MeetingRecordingPill";
 import NewNoteMenu from "./notes/NewNoteMenu";
@@ -46,6 +50,9 @@ import {
   setActiveNoteId,
   setActiveFolderId,
   navigateToContainer,
+  ensureNoteLoaded,
+  getActiveNoteIdValue,
+  getNoteFromStore,
   useActiveNoteId,
   initializeNotes,
   subscribeMeetingNotificationFolders,
@@ -55,7 +62,13 @@ import {
   hasTextContent,
   shouldRunTranslateStep,
 } from "../helpers/translationChain";
-import { applyChineseScript, resolveChineseScriptTarget } from "../utils/chineseScript";
+import {
+  applyChineseScript,
+  applyChineseScriptAfterCleanup,
+  getCleanupLanguageContext,
+  resolveChineseScriptTarget,
+} from "../utils/chineseScript";
+import { useMeetingNoteSession } from "../hooks/useMeetingNoteSession";
 import { getAgentName } from "../utils/agentName";
 import HistoryView from "./HistoryView";
 import BackgroundActionToastListener from "./notes/BackgroundActionToastListener";
@@ -66,6 +79,9 @@ import logger from "../utils/logger";
 const platform = getCachedPlatform();
 
 const SIDEBAR_WIDTH_PX = 192;
+
+// open-settings-section names an Integrations section as "integrations.<section>".
+const INTEGRATIONS_TARGET_PREFIX = "integrations.";
 
 const SettingsModal = React.lazy(() => import("./SettingsModal"));
 const PersonalNotesView = React.lazy(() => import("./notes/PersonalNotesView"));
@@ -123,7 +139,11 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
     noteId: number;
     folderId: number | null;
     event: any;
+    startSource?: string;
+    trigger?: string;
+    noteSessionId?: string;
   } | null>(null);
+  const meetingNoteSession = useMeetingNoteSession(activeView, activeNoteId);
   const [gpuBannerDismissed, setGpuBannerDismissed] = useState(
     () => localStorage.getItem("gpuBannerDismissedUnified") === "true"
   );
@@ -231,27 +251,49 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
           isCurrent,
           () => import("./notes/PersonalNotesView"),
           (note) => {
-            void startRecordingForNote(note).catch((error) =>
-              logger.warn(
-                "Failed to start notification recording",
-                { error: String(error) },
-                "meeting"
-              )
-            );
+            if (data.noteSessionId)
+              meetingNoteSession.current = { id: data.noteSessionId, noteId: note.id };
+            void startRecordingForNote(note, "prompt")
+              .then((accepted) => {
+                if (!accepted) void window.electronAPI?.restoreFromMeetingMode?.();
+              })
+              .catch((error) =>
+                logger.warn(
+                  "Failed to start notification recording",
+                  { error: String(error) },
+                  "meeting"
+                )
+              );
           }
         );
         return;
       }
-      if (!isCurrent()) return;
-      setActiveFolderId(data.folderId);
-      setActiveNoteId(data.noteId);
+      if (!isCurrent()) {
+        // Main already gave this navigation away, so nothing else can end its session.
+        if (data.noteSessionId) void window.electronAPI?.meetingNoteClosed?.(data.noteSessionId);
+        return;
+      }
+      if (data.noteSessionId)
+        meetingNoteSession.current = { id: data.noteSessionId, noteId: data.noteId };
       setActiveView("personal-notes");
+      await navigateAndLoadMeetingNote(data.noteId, data.spaceId, data.folderId);
+      if (
+        !isCurrent() ||
+        getActiveNoteIdValue() !== data.noteId ||
+        !getNoteFromStore(data.noteId) ||
+        (data.noteSessionId && meetingNoteSession.current?.id !== data.noteSessionId)
+      ) {
+        if (data.noteSessionId) void window.electronAPI?.meetingNoteClosed?.(data.noteSessionId);
+        return;
+      }
       setMeetingRecordingRequest({
         noteId: data.noteId,
         folderId: data.folderId,
         event: data.event,
+        startSource: data.startSource,
+        trigger: data.trigger,
+        noteSessionId: data.noteSessionId,
       });
-      void initializeNotes(null, 50, data.folderId);
       if (
         data.trigger === "hotkey" &&
         useSettingsStore.getState().meetingHotkeyLayoutMode === "side-panel"
@@ -270,7 +312,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
       meetingNavigationMounted.current = false;
       cleanup?.();
     };
-  }, []);
+  }, [meetingNoteSession]);
 
   useEffect(() => {
     const drain = async () => {
@@ -281,6 +323,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
         initializeNotes(null, 50, data.folderId);
       }
       setActiveNoteId(data.noteId);
+      void ensureNoteLoaded(data.noteId);
       setActiveView("personal-notes");
     };
     drain();
@@ -293,6 +336,16 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
     // start); a bare request (app-menu Cmd+,) keeps an open modal where it is.
     const drain = async (showAnyway: boolean) => {
       const section = await window.electronAPI?.getPendingSettingsSection?.();
+      // Integrations is a view, not a Settings section.
+      if (section?.startsWith(INTEGRATIONS_TARGET_PREFIX)) {
+        const target = section.slice(INTEGRATIONS_TARGET_PREFIX.length) as IntegrationsSection;
+        setIntegrationsSection(
+          INTEGRATIONS_SECTIONS.includes(target) ? target : DEFAULT_INTEGRATIONS_SECTION
+        );
+        setActiveView("integrations");
+        setShowSettings(false);
+        return;
+      }
       if (section) {
         setSettingsSection(section);
         setSettingsRequest((count) => count + 1);
@@ -445,6 +498,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
           cohereModel: s.cohereModel,
           whisperModel: s.whisperModel,
           preferredLanguage: s.preferredLanguage,
+          translationSourceLanguage: s.translationSourceLanguage,
           transcriptionMode: s.transcriptionMode,
           remoteTranscriptionType: s.remoteTranscriptionType,
           remoteTranscriptionUrl: s.remoteTranscriptionUrl,
@@ -452,12 +506,20 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
         });
         if (result.success && result.transcription) {
           const rawText = result.transcription.text;
+          const translationRequested = result.transcription.route_kind === "translation";
+          const transcriptLanguage =
+            (translationRequested ? s.translationSourceLanguage : s.preferredLanguage) || "auto";
           let finalTranscription = result.transcription;
 
           // A translation dictation must re-run cleanup-then-translate on retry, not plain cleanup.
           let handledTranslation = false;
-          let translationApplied = false;
-          if (result.transcription.route_kind === "translation") {
+          let outputLanguage = transcriptLanguage;
+          let scriptHandledText: string | undefined;
+          let cleanupHandledScript = false;
+          const markScriptHandled = (): void => {
+            cleanupHandledScript = true;
+          };
+          if (translationRequested) {
             handledTranslation = true;
             try {
               const [
@@ -473,7 +535,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
               const agentName = getAgentName();
               const route = resolveReasoningRoute(rawText, settings, agentName, false, true);
               if (route.kind === "translation") {
-                const { text, translated } = await executeTranslationChain({
+                const { text, translated, cleanupRetained } = await executeTranslationChain({
                   text: rawText,
                   cleanupReachable: route.cleanupReachable,
                   runCleanup: (currentText: string) =>
@@ -481,12 +543,16 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                       currentText,
                       getEffectiveCleanupModel(),
                       agentName,
-                      route.cleanupConfig
+                      {
+                        ...route.cleanupConfig,
+                        ...getCleanupLanguageContext(transcriptLanguage, s.chineseScriptPreference),
+                      },
+                      markScriptHandled
                     ),
                   runTranslate: (currentText: string) =>
                     ReasoningService.processText(currentText, route.model, agentName, route.config),
                   shouldTranslate: shouldRunTranslateStep(
-                    settings.translationSourceLanguage,
+                    transcriptLanguage,
                     settings.translationTargetLanguage
                   ),
                   onCleanupError: (cleanupError: unknown) => {
@@ -516,7 +582,7 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                       "transcription"
                     ),
                 });
-                translationApplied = translated;
+                if (cleanupRetained && cleanupHandledScript) scriptHandledText = text;
                 if (text !== rawText) {
                   const updated = await window.electronAPI.updateTranscriptionText(
                     id,
@@ -526,6 +592,9 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
                   if (updated.success && updated.transcription) {
                     finalTranscription = updated.transcription;
                   }
+                }
+                if (translated && finalTranscription.text === text) {
+                  outputLanguage = settings.translationTargetLanguage || "auto";
                 }
               } else {
                 // Translation disabled/unreachable since recording — fall through to cleanup.
@@ -548,12 +617,19 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
               const model = cleanup.model;
               // A self-hosted server picks its default model when none is named.
               if (cleanup.mode === "self-hosted" ? !!cleanup.remoteUrl?.trim() : !!model) {
-                const agentName = getAgentName();
-                const reasonedText = await ReasoningService.processText(rawText, model, agentName, {
-                  disableThinking: getSettings().cleanupDisableThinking,
-                  reasoningEffort: getSettings().cleanupReasoningEffort,
-                  requireCompleteOutput: true,
-                });
+                const reasonedText = await ReasoningService.processText(
+                  rawText,
+                  model,
+                  getAgentName(),
+                  {
+                    ...getCleanupLanguageContext(transcriptLanguage, s.chineseScriptPreference),
+                    disableThinking: getSettings().cleanupDisableThinking,
+                    reasoningEffort: getSettings().cleanupReasoningEffort,
+                    requireCompleteOutput: true,
+                  },
+                  markScriptHandled
+                );
+                if (cleanupHandledScript) scriptHandledText = reasonedText;
                 if (hasTextContent(reasonedText) && reasonedText !== rawText) {
                   const updated = await window.electronAPI.updateTranscriptionText(
                     id,
@@ -576,26 +652,22 @@ export default function ControlPanel({ initialSettingsSection }: ControlPanelPro
             }
           }
 
-          // Deterministic Chinese script pass, mirroring dictation (#975). Runs last so
-          // it covers the cleaned/translated text, or the raw transcript when neither ran.
+          // An accepted cleanup reply keeps its script unless characters of the other
+          // script remain. Other text uses the same source or target fallback as live
+          // dictation, including a raw row retained after a failed write.
           // Same rule as audioManager.getEffectiveOutputLanguage: only a completed
           // translate step moves the text into the target language, so anything else
           // still has to be scripted as the language that was dictated.
           try {
-            const outputLanguage =
-              result.transcription.route_kind === "translation"
-                ? (translationApplied
-                    ? s.translationTargetLanguage
-                    : s.translationSourceLanguage) || "auto"
-                : s.preferredLanguage;
-            const scripted = await applyChineseScript(
-              finalTranscription.text,
-              resolveChineseScriptTarget(
-                outputLanguage,
-                s.chineseScriptPreference,
-                finalTranscription.text
-              )
+            const target = resolveChineseScriptTarget(
+              outputLanguage,
+              s.chineseScriptPreference,
+              finalTranscription.text
             );
+            const scripted =
+              finalTranscription.text === scriptHandledText
+                ? await applyChineseScriptAfterCleanup(finalTranscription.text, target)
+                : await applyChineseScript(finalTranscription.text, target);
             if (scripted !== finalTranscription.text) {
               const updated = await window.electronAPI.updateTranscriptionText(
                 id,

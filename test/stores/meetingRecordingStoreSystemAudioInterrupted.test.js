@@ -18,7 +18,7 @@ const START_ARGS = {
 };
 
 function createElectronAPI({ systemAudioMode, systemAudioStrategy }) {
-  const listeners = { systemAudioInterrupted: null, systemAudioResumed: null };
+  const listeners = { systemAudioInterrupted: null, systemAudioResumed: null, fatalError: null };
   const noopListener = () => () => {};
   const api = {
     checkSystemAudioAccess: async () => ({
@@ -40,7 +40,12 @@ function createElectronAPI({ systemAudioMode, systemAudioStrategy }) {
     onMeetingSpeakersMerged: noopListener,
     onMeetingSessionSpeakerConfigUpdated: noopListener,
     onMeetingTranscriptionError: noopListener,
-    onMeetingTranscriptionFatalError: noopListener,
+    onMeetingTranscriptionFatalError: (callback) => {
+      listeners.fatalError = callback;
+      return () => {
+        if (listeners.fatalError === callback) listeners.fatalError = null;
+      };
+    },
     onMeetingSystemAudioSilent: noopListener,
     onMeetingSystemAudioInterrupted: (callback) => {
       listeners.systemAudioInterrupted = callback;
@@ -87,6 +92,7 @@ async function startWithPendingMicrophone(t, startResult) {
   const startMain = api.meetingTranscriptionStart;
   api.meetingTranscriptionStart = async () => {
     mainStarted.resolve();
+    await micRequested.promise;
     return startResult ?? startMain();
   };
   const store = await loadStore(t, api);
@@ -94,13 +100,15 @@ async function startWithPendingMicrophone(t, startResult) {
   const finishStart = async () => {
     microphone.resolve(micStream);
     await starting;
+    // A failed start may finish before the permission result reaches the store.
+    await new Promise((resolve) => setImmediate(resolve));
   };
   t.after(async () => {
     await finishStart();
     await store.stopRecording();
   });
   await Promise.all([mainStarted.promise, micRequested.promise]);
-  return { api, listeners, store, finishStart };
+  return { api, listeners, store, finishStart, micStream };
 }
 
 const stoppedCapture = {

@@ -86,4 +86,23 @@ test("the effective language wins over the preferred one, and auto sends none", 
     ).language,
     "de"
   );
+  // An effective "auto" (translation source) overrides the picker's language.
+  assert.equal(
+    (
+      await resolve(
+        { ...base, preferredLanguage: "pt-BR" },
+        { request: { effectiveLanguage: "auto" } }
+      )
+    ).language,
+    undefined
+  );
+});
+
+test("a language only a hosted provider transcribes is left to the server's detection", async () => {
+  const base = {
+    transcriptionMode: "self-hosted",
+    remoteTranscriptionUrl: "http://localhost:8000/v1",
+  };
+  assert.equal((await resolve({ ...base, preferredLanguage: "brx" })).language, undefined);
+  assert.equal((await resolve({ ...base, preferredLanguage: "es" })).language, "es");
 });

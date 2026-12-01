@@ -30,6 +30,8 @@ export function UploadTranscriptionPanel() {
     setUploadRemoteTranscriptionModel,
     customTranscriptionApiKey,
     setCustomTranscriptionApiKey,
+    selfHostedSttHeaders,
+    setSelfHostedSttHeaders,
   } = useSettingsStore();
   const transcriptionModes: InferenceModeOption<TranscriptionMode>[] = [
     {
@@ -104,6 +106,8 @@ export function UploadTranscriptionPanel() {
           onModelChange={setUploadRemoteTranscriptionModel}
           apiKey={customTranscriptionApiKey}
           onApiKeyChange={setCustomTranscriptionApiKey}
+          headers={selfHostedSttHeaders.upload}
+          onHeadersChange={(rows) => setSelfHostedSttHeaders("upload", rows)}
         />
       )}
       <SpeakerDetectionServerPanel />

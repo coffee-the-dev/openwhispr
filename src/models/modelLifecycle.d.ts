@@ -1,0 +1,24 @@
+import type { RegistrySection } from "./registryData.js";
+type ProviderList = ReadonlyArray<{
+  id: string;
+  defaultModel?: string;
+  models: ReadonlyArray<{ id: string }>;
+}>;
+export function retiredReplacement(
+  section: "localProviders",
+  providerId: string,
+  modelId: string,
+  providers?: ProviderList
+): string | null;
+export function offeredReplacement(
+  section: RegistrySection,
+  providerId: string,
+  modelId: string,
+  isOffered: (id: string) => boolean
+): string | null;
+export function retiredLocalSpeechReplacement(
+  section: "whisperModels" | "parakeetModels",
+  modelId: string,
+  isDownloaded?: (id: string) => boolean,
+  isAllowed?: (id: string) => boolean
+): string | null;

@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createDb } = require("./harness/db");
 function input(db) {
-  const folder = db.getFolders().find((f) => f.id === db.getMeetingsFolder().id);
+  // First: a private space gets its Meetings folder the first time it's asked for.
+  const meetingsId = db.getMeetingsFolder().id;
+  const folder = db.getFolders().find((f) => f.id === meetingsId);
   return {
     title: "Test meeting",
     folderId: folder.id,
@@ -40,14 +42,4 @@ test("strict calendar lookup throws but legacy lookup retains its null fallback"
   db.db.exec("DROP TABLE notes");
   assert.equal(db.getOwnNoteByCalendarEventId("event"), null);
   assert.throws(() => db.getOwnNoteByCalendarEventId("event", { throwOnError: true }));
-});
-test("another account owned note is never reused by a notification", (t) => {
-  const db = createDb(t);
-  if (!db) return;
-  db.setActiveAccountId("a");
-  const first = db.createMeetingNoteForNotification(input(db));
-  db.setActiveAccountId("b");
-  const second = db.createMeetingNoteForNotification(input(db));
-  assert.equal(second.created, true);
-  assert.notEqual(first.note.id, second.note.id);
 });

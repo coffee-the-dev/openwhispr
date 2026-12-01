@@ -30,6 +30,11 @@ interface UseNoteDragAndDropOptions {
   onMoveToTarget: (noteId: number, target: NoteMoveTarget) => void | Promise<void>;
   /** Fired after hovering a target for 500ms mid-drag (auto-expand collapsed containers). */
   onHoverTarget?: (key: string) => void;
+  /**
+   * Where a drop on a row lands for the dragged note, when that isn't the row itself (a row that
+   * stands for several containers); null refuses the drop. Every check and the move use it.
+   */
+  resolveDropTarget?: (note: DraggedNoteInfo, target: NoteMoveTarget) => NoteMoveTarget | null;
 }
 
 const HOVER_EXPAND_DELAY_MS = 500;
@@ -44,6 +49,7 @@ export function useNoteDragAndDrop({
   untitledLabel,
   onMoveToTarget,
   onHoverTarget,
+  resolveDropTarget,
 }: UseNoteDragAndDropOptions) {
   const [dragState, setDragState] = useState<DragState>({
     draggingNoteId: null,
@@ -132,13 +138,17 @@ export function useNoteDragAndDrop({
     (targetInfo: DropTargetInfo) => {
       const target: NoteMoveTarget = { spaceId: targetInfo.spaceId, folderId: targetInfo.folderId };
       const key = targetKey(target);
+      const landing = (note: DraggedNoteInfo): NoteMoveTarget | null =>
+        resolveDropTarget ? resolveDropTarget(note, target) : target;
       const canDrop = () => {
         const note = draggedNoteRef.current;
         if (!note) return false;
+        const to = landing(note);
+        if (!to) return false;
         const isSameContainer =
-          target.folderId != null
-            ? note.folderId === target.folderId
-            : note.folderId == null && note.spaceId === target.spaceId;
+          to.folderId != null
+            ? note.folderId === to.folderId
+            : note.folderId == null && note.spaceId === to.spaceId;
         if (isSameContainer) return false;
         // The default Meetings folder of the note's own space stays a non-target.
         const isOwnMeetings =
@@ -187,6 +197,8 @@ export function useNoteDragAndDrop({
           const note = draggedNoteRef.current;
           const noteId = parseInt(e.dataTransfer.getData("application/x-note-id"), 10);
           if (!note || isNaN(noteId) || noteId !== note.id) return;
+          const to = landing(note);
+          if (!to) return;
 
           clearHoverTimeout();
           enterCounterRef.current.clear();
@@ -197,11 +209,11 @@ export function useNoteDragAndDrop({
             dragOverKey: null,
           }));
 
-          commitDrop(noteId, target, key);
+          commitDrop(noteId, to, key);
         },
       };
     },
-    [onHoverTarget, commitDrop, clearHoverTimeout]
+    [onHoverTarget, resolveDropTarget, commitDrop, clearHoverTimeout]
   );
 
   return { dragState, noteDragHandlers, dropTargetHandlers };

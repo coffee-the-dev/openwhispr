@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ChevronDown,
   CornerDownLeft,
   Download,
+  FileText,
   NotebookPen,
   PanelRight,
   Pencil,
@@ -18,6 +20,12 @@ import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";
 import { cn } from "./lib/utils";
 import { CARD_SURFACE_CLASS } from "./ui/surfaces";
 import { ConfirmDialog } from "./ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { useToast } from "./ui/useToast";
 import SnippetsView from "./SnippetsView";
@@ -25,11 +33,34 @@ import DictionaryEmptyIllustration from "./DictionaryEmptyIllustration";
 import { useSettings } from "../hooks/useSettings";
 import { getAgentName } from "../utils/agentName";
 import { parseDictionaryImportText } from "../helpers/dictionaryImport";
+import {
+  DICTIONARY_MAX_WORDS,
+  DICTIONARY_WORD_MAX_LENGTH,
+  decodeDragonExport,
+  parseDragonWordList,
+  planDragonImport,
+} from "../helpers/dragonImport";
+import { getSettings } from "../stores/settingsStore";
 import { getDictionaryHintWords } from "../utils/snippets";
 import { WHISPER_DECODER_PROMPT_CHARS } from "../utils/dictionaryPromptCap";
 
+interface DragonFile {
+  fileName: string;
+  words: string[];
+  unreadableLines: number;
+  tooLong: number;
+  propertiesIgnored: boolean;
+}
+
+// Read and parse error codes → copy. Anything else falls through to "generic".
+const DRAGON_ERROR_KEYS: Record<string, string> = {
+  EMPTY_FILE: "dictionary.dragonImport.error.emptyFile",
+  UNSUPPORTED_XML: "dictionary.dragonImport.error.unsupportedXml",
+  FILE_TOO_LARGE: "dictionary.dragonImport.error.fileTooLarge",
+};
+
 export default function DictionaryView() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { customDictionary, updateCustomDictionary, snippets } = useSettings();
   const agentName = getAgentName();
   const { toast } = useToast();
@@ -42,6 +73,23 @@ export default function DictionaryView() {
   const [editValue, setEditValue] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const addInputRef = useRef<HTMLInputElement>(null);
+  const [dragonFile, setDragonFile] = useState<DragonFile | null>(null);
+  const dragonPreview = useMemo(
+    () =>
+      dragonFile
+        ? {
+            ...dragonFile,
+            total: dragonFile.words.length,
+            ...planDragonImport(dragonFile.words, customDictionary),
+          }
+        : null,
+    [dragonFile, customDictionary]
+  );
+  // Guards double-clicks: the handler reads stale closure state, so state
+  // alone can't stop a second picker opening in the same frame.
+  const dragonPickInFlight = useRef(false);
+  const bulkImportChosen = useRef(false);
+  const bulkTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const pendingImportCount = useMemo(() => parseDictionaryImportText(bulkText).length, [bulkText]);
 
@@ -97,6 +145,127 @@ export default function DictionaryView() {
     setBulkText("");
     setShowBulkImport(false);
   }, [addWords, bulkText]);
+
+  const handleDragonImport = useCallback(async (): Promise<void> => {
+    if (dragonPickInFlight.current) return;
+    dragonPickInFlight.current = true;
+    const showError = (code?: string): void => {
+      toast({
+        title: t("dictionary.dragonImport.failedTitle"),
+        description: t(DRAGON_ERROR_KEYS[code ?? ""] ?? "dictionary.dragonImport.error.generic"),
+        variant: "destructive",
+      });
+    };
+    try {
+      const result = await window.electronAPI?.dragonImportPickFile?.();
+      if (!result || result.canceled) return;
+      if (!result.success || !result.bytes) {
+        showError(result.error);
+        return;
+      }
+      const parsed = parseDragonWordList(decodeDragonExport(result.bytes).text);
+      if (parsed.ok === false) {
+        showError(parsed.error.code);
+        return;
+      }
+      const countWarnings = (...codes: string[]): number =>
+        parsed.warnings.filter((w) => codes.includes(w.code)).length;
+      setDragonFile({
+        fileName: result.fileName ?? "",
+        words: parsed.words,
+        unreadableLines: countWarnings("AMBIGUOUS_BACKSLASH", "UNREADABLE_CHARACTERS"),
+        tooLong: countWarnings("TOO_LONG"),
+        propertiesIgnored: countWarnings("XML_PROPERTIES_IGNORED") > 0,
+      });
+    } catch {
+      showError();
+    } finally {
+      dragonPickInFlight.current = false;
+    }
+  }, [toast, t]);
+
+  const confirmDragonImport = useCallback((): void => {
+    if (!dragonPreview) return;
+    // Plan again against the store: it may have changed since the preview rendered.
+    const { add } = planDragonImport(dragonPreview.add, getSettings().customDictionary);
+    if (add.length === 0) return;
+    updateCustomDictionary({ add });
+    toast({ title: t("dictionary.dragonImport.done", { count: add.length }) });
+  }, [dragonPreview, updateCustomDictionary, toast, t]);
+
+  // All in the description, not children: with children the dialog leaves
+  // focus on Cancel, and Enter would dismiss instead of import.
+  const dragonDescription = useMemo(() => {
+    if (!dragonPreview) return null;
+    const { add, skippedExisting, overLimit, unreadableLines, tooLong } = dragonPreview;
+    const sentences = [
+      t("dictionary.dragonImport.found", {
+        count: dragonPreview.total,
+        fileName: dragonPreview.fileName,
+      }),
+    ];
+    if (skippedExisting > 0) {
+      sentences.push(
+        add.length === 0 && overLimit === 0
+          ? t("dictionary.dragonImport.nothingNew")
+          : t("dictionary.dragonImport.alreadyPresent", { count: skippedExisting })
+      );
+    }
+    if (overLimit > 0) {
+      sentences.push(
+        t("dictionary.dragonImport.overLimit", {
+          count: overLimit,
+          max: DICTIONARY_MAX_WORDS.toLocaleString(i18n.language),
+        })
+      );
+    }
+    const notes = [
+      unreadableLines > 0 && t("dictionary.dragonImport.unreadable", { count: unreadableLines }),
+      tooLong > 0 &&
+        t("dictionary.dragonImport.tooLong", { count: tooLong, max: DICTIONARY_WORD_MAX_LENGTH }),
+      dragonPreview.propertiesIgnored && t("dictionary.dragonImport.propertiesIgnored"),
+    ].filter(Boolean);
+    return (
+      <>
+        {sentences.join(" ")}
+        {notes.length > 0 && (
+          <span className="mt-2 block text-xs text-foreground/45">{notes.join(" ")}</span>
+        )}
+      </>
+    );
+  }, [dragonPreview, t, i18n.language]);
+
+  const renderImportMenu = (trigger: ReactNode, align: "start" | "end"): ReactNode => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent
+        align={align}
+        onCloseAutoFocus={(event) => {
+          // The menu's focus trap is still up when the bulk-import box mounts,
+          // so its autoFocus is lost; focus it here instead of the trigger.
+          if (!bulkImportChosen.current) return;
+          bulkImportChosen.current = false;
+          event.preventDefault();
+          bulkTextareaRef.current?.focus();
+        }}
+      >
+        <DropdownMenuItem
+          className="gap-2.5"
+          onSelect={() => {
+            bulkImportChosen.current = true;
+            setShowBulkImport(true);
+          }}
+        >
+          <Upload size={14} className="shrink-0 opacity-70" />
+          {t("dictionary.importList")}
+        </DropdownMenuItem>
+        <DropdownMenuItem className="gap-2.5" onSelect={handleDragonImport}>
+          <FileText size={14} className="shrink-0 opacity-70" />
+          {t("dictionary.importFromDragon")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   const handleRemove = useCallback(
     (word: string) => {
@@ -159,13 +328,17 @@ export default function DictionaryView() {
           <CornerDownLeft size={12} />
         </button>
         <div className="h-4 w-px bg-foreground/10 dark:bg-white/8" />
-        <button
-          onClick={() => setShowBulkImport(true)}
-          aria-label={t("dictionary.importWords")}
-          className="text-foreground/45 transition-colors hover:text-foreground/60"
-        >
-          <Upload size={14} />
-        </button>
+        {renderImportMenu(
+          <button
+            type="button"
+            aria-label={t("dictionary.importWords")}
+            className="flex items-center gap-0.5 text-foreground/45 transition-colors hover:text-foreground/60"
+          >
+            <Upload size={14} />
+            <ChevronDown size={11} />
+          </button>,
+          "end"
+        )}
       </div>
     </div>
   );
@@ -180,10 +353,20 @@ export default function DictionaryView() {
         {showEmptyInput ? (
           <div className="mt-6 max-w-md">{addWordInput}</div>
         ) : (
-          <Button className="mt-6 px-5 font-normal" onClick={() => setShowEmptyInput(true)}>
-            <Plus size={16} />
-            {t("dictionary.addFirstWord")}
-          </Button>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <Button className="px-5 font-normal" onClick={() => setShowEmptyInput(true)}>
+              <Plus size={16} />
+              {t("dictionary.addFirstWord")}
+            </Button>
+            {renderImportMenu(
+              <Button variant="outline" className="px-4 font-normal">
+                <Upload size={15} />
+                {t("dictionary.importWords")}
+                <ChevronDown size={12} />
+              </Button>,
+              "start"
+            )}
+          </div>
         )}
       </div>
       <DictionaryEmptyIllustration variant="dictionary" />
@@ -199,6 +382,21 @@ export default function DictionaryView() {
         description={t("dictionary.clearDescription")}
         onConfirm={() => updateCustomDictionary({ remove: userWords })}
         variant="destructive"
+      />
+
+      <ConfirmDialog
+        open={dragonPreview !== null}
+        onOpenChange={(open) => {
+          if (!open) setDragonFile(null);
+        }}
+        title={t("dictionary.dragonImport.title")}
+        description={dragonDescription}
+        confirmText={t("dictionary.dragonImport.confirm", {
+          count: dragonPreview?.add.length ?? 0,
+        })}
+        cancelText={t("common.cancel")}
+        confirmDisabled={!dragonPreview || dragonPreview.add.length === 0}
+        onConfirm={confirmDragonImport}
       />
 
       <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 pt-6")}>
@@ -224,6 +422,7 @@ export default function DictionaryView() {
             <div className="rounded-md border border-primary/30 dark:border-primary/40 px-3 pt-2.5 pb-2">
               <Textarea
                 dir="auto"
+                ref={bulkTextareaRef}
                 autoFocus
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}

@@ -292,7 +292,13 @@ test("deleteFolder removes its notes, their chats, and the folder's own chats", 
   const spaceConv = db.createAgentConversation("Space chat", null, space.id);
 
   const result = db.deleteFolder(folder.id);
-  assert.deepEqual(result, { success: true, id: folder.id, noteIds: [note.id], name: "Docs" });
+  assert.deepEqual(result, {
+    success: true,
+    id: folder.id,
+    folderIds: [folder.id],
+    noteIds: [note.id],
+    name: "Docs",
+  });
 
   assert.equal(db.getNote(note.id), null);
   assert.equal(db.getAgentConversation(noteConv.id), null);
@@ -310,4 +316,43 @@ test("default folders cannot be deleted", (t) => {
     success: false,
     error: "Cannot delete default folders",
   });
+});
+
+test("the chat list and chat search say which note a chat came from", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const note = db.saveNote("Q3 planning sync", "body").note;
+  const fromNote = db.createAgentConversation("Onboarding decisions · Q3 planning sync", note.id);
+  const plain = db.createAgentConversation("Summarize my week");
+  db.addAgentMessage(fromNote.id, "user", "What did we decide?");
+
+  const rows = (list) => Object.fromEntries(list.map((row) => [row.id, row]));
+  for (const list of [
+    db.getAgentConversationsWithPreview(),
+    db.searchAgentConversations("decid"),
+  ]) {
+    const byId = rows(list);
+    assert.equal(byId[fromNote.id].note_id, note.id);
+    assert.equal(byId[fromNote.id].note_title, "Q3 planning sync");
+    assert.equal(byId[fromNote.id].note_deleted_at, null);
+  }
+  assert.equal(rows(db.getAgentConversationsWithPreview())[plain.id].note_id, null);
+});
+
+test("messages in one second keep the order they were saved in", (t) => {
+  const db = createDb(t);
+  if (!db) return;
+  const conversation = db.createAgentConversation("Order");
+  for (const content of ["one", "two", "three"])
+    db.addAgentMessage(conversation.id, "user", content);
+  db.db.prepare("UPDATE agent_messages SET created_at = '2026-01-01 00:00:00'").run();
+
+  const order = (messages) => messages.map((message) => message.content);
+  assert.deepEqual(order(db.getAgentMessages(conversation.id)), ["one", "two", "three"]);
+  assert.deepEqual(order(db.getAgentConversation(conversation.id).messages), [
+    "one",
+    "two",
+    "three",
+  ]);
+  assert.equal(db.getAgentConversationsWithPreview()[0].last_message, "three");
 });

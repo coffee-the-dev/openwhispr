@@ -11,14 +11,21 @@ const startMeetingAecSource = source.slice(
   source.indexOf("const flushPendingMeetingMicChunks =")
 );
 
-async function startMeetingAec(meetingConnectionOptions) {
+async function startMeetingAec(meetingConnectionOptions, exercise) {
   let helperStarts = 0;
+  let onMicChunk;
   const context = {
     meetingAecEnabled: false,
     meetingConnectionOptions,
+    meetingClockByPcm: new WeakMap(),
+    ...require("../../src/helpers/meetingCaptureClock"),
+    meetingPendingMicChunks: [],
+    flushPendingMeetingMicChunks() {},
     meetingAecManager: {
       isAvailable: () => true,
-      start: async () => {
+      processMicBuffer: () => true,
+      start: async (callbacks) => {
+        onMicChunk = callbacks.onMicChunk;
         helperStarts += 1;
         return true;
       },
@@ -26,8 +33,16 @@ async function startMeetingAec(meetingConnectionOptions) {
     debugLogger: { info() {}, warn() {}, debug() {} },
   };
   vm.createContext(context);
-  vm.runInContext(`${startMeetingAecSource}; globalThis.run = startMeetingAec;`, context);
+  const mic = source.slice(
+    source.indexOf("const processMeetingMicWithAec ="),
+    source.indexOf("const stopLiveSpeakerIdentification =")
+  );
+  vm.runInContext(
+    `${startMeetingAecSource}; ${mic}; globalThis.run = startMeetingAec; globalThis.mic = processMeetingMicWithAec;`,
+    context
+  );
   const started = await context.run("loopback");
+  exercise?.(context, onMicChunk);
   return { started, helperStarts };
 }
 

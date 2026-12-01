@@ -40,7 +40,7 @@ test("a silent Windows capture hands the live session to renderer loopback", () 
   );
   assert.match(
     source,
-    /onChunk: \(chunk\) => \{\s*if \(!meetingSystemAudioHandover\.acceptNativeChunk\(chunk\)\) return;/
+    /onChunk: \(chunk, nativeClock\) => \{\s*if \(!meetingSystemAudioHandover\.acceptNativeChunk\(chunk\)\) return;/
   );
 
   // Leaking the latch across sessions would pin the fallback off for the rest

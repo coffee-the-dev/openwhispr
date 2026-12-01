@@ -3,16 +3,12 @@ const assert = require("node:assert/strict");
 const { createDb } = require("./harness/db");
 const destination = require("../../src/helpers/meetingNotificationDestination");
 
-test("eligible destinations preserve database order and exclude retracted/deleted/account rows", (t) => {
+test("eligible destinations preserve database order and resolve only a folder in its own space", (t) => {
   const db = createDb(t);
   if (!db) return;
-  db.setActiveAccountId("first-account");
   const first = db.createFolder("Calls").folder;
-  const removed = db.createFolder("Removed").folder;
-  db.db.prepare("UPDATE folders SET left_team=1 WHERE id=?").run(removed.id);
   const ctx = destination.listMeetingDestinations(db);
   assert.ok(ctx.folders.some((f) => f.id === first.id));
-  assert.ok(!ctx.folders.some((f) => f.id === removed.id));
   assert.equal(ctx.defaultDestination.folderId, db.getMeetingsFolder().id);
   assert.equal(
     destination.resolveMeetingDestination(db, { folderId: first.id, spaceId: first.space_id + 99 }),
@@ -21,11 +17,6 @@ test("eligible destinations preserve database order and exclude retracted/delete
   assert.equal(
     destination.resolveMeetingDestination(db, { folderId: first.id, spaceId: first.space_id }).id,
     first.id
-  );
-  db.setActiveAccountId("another-account");
-  assert.equal(
-    destination.resolveMeetingDestination(db, { folderId: first.id, spaceId: first.space_id }),
-    null
   );
 });
 

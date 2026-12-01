@@ -18,6 +18,8 @@ export const PROVIDER_ERROR_CODES = Object.freeze({
   NO_RESPONSE: "PROVIDER_NO_RESPONSE",
   ERROR: "PROVIDER_ERROR",
   KEY_MISSING: "API_KEY_MISSING",
+  INVALID_HEADERS: "PROVIDER_INVALID_HEADERS",
+  REDIRECTED: "PROVIDER_REDIRECTED",
 });
 
 const C = PROVIDER_ERROR_CODES;
@@ -36,6 +38,8 @@ const FIXABLE = new Set([
   C.MODEL_NOT_FOUND,
   C.NO_RESPONSE,
   C.KEY_MISSING,
+  C.INVALID_HEADERS,
+  C.REDIRECTED,
 ]);
 
 const MESSAGE_KEYS = {
@@ -51,6 +55,9 @@ const MESSAGE_KEYS = {
   [C.UNREACHABLE]: "providerErrors.unreachable",
   [C.NO_RESPONSE]: "providerErrors.noResponse",
   [C.ERROR]: "providerErrors.unknown",
+  // Only a self-hosted server takes custom headers, and only its refused redirect is named.
+  [C.INVALID_HEADERS]: "providerErrors.selfHosted.invalidHeaders",
+  [C.REDIRECTED]: "providerErrors.selfHosted.redirected",
 };
 
 // English twins of the en locale strings, by message key: Error.message is what
@@ -75,7 +82,7 @@ const ENGLISH = {
     "Couldn't get a response from {{provider}}. Check your API key and connection.",
   "providerErrors.unknown": "{{provider}} returned an unexpected error.",
   "providerErrors.keyMissing":
-    "No API key is set for {{provider}}. Add it in Settings → Language Models.",
+    "No API key is set for {{provider}}. Add it in Settings → Language Model.",
   "providerErrors.selfHosted.authFailed": "Your server rejected the API key.",
   "providerErrors.selfHosted.accessDenied":
     "Your server denied access. The key may not include this model.",
@@ -95,6 +102,9 @@ const ENGLISH = {
   "providerErrors.selfHosted.noResponse":
     "Couldn't get a response from your server. Check its API key and that it's running.",
   "providerErrors.selfHosted.unknown": "Your server returned an unexpected error.",
+  "providerErrors.selfHosted.invalidHeaders": "A custom header for your server isn't valid.",
+  "providerErrors.selfHosted.redirected":
+    "Your server redirected the request. Enter the address it redirects to.",
   "hooks.audioRecording.errorDescriptions.providerRateLimited":
     "{{provider}} rate-limited the request. Wait a moment and try again.",
   "hooks.audioRecording.errorDescriptions.providerKeyMissing":
@@ -134,6 +144,17 @@ const ELECTRON_NET_TIMEOUTS = new Set(["net::ERR_TIMED_OUT", "net::ERR_CONNECTIO
 function electronNetError(err) {
   const match = typeof err.message === "string" ? err.message.match(ELECTRON_NET_ERROR) : null;
   return match && match[0] !== "net::ERR_ABORTED" ? match[0] : null;
+}
+
+// A redirect refused under redirect: "error", as Electron's net.fetch and Node's fetch word
+// it. Chromium's renderer fetch reports it as a plain network failure instead, so the
+// renderer asks for the redirect as a response ("manual") and names it there.
+const REFUSED_REDIRECT = /redirect policy was 'error'|unexpected redirect/i;
+
+export function isRefusedRedirect(err) {
+  return [err?.message, err?.cause?.message].some(
+    (message) => typeof message === "string" && REFUSED_REDIRECT.test(message)
+  );
 }
 
 const MAX_DETAIL_CHARS = 500;
@@ -217,7 +238,11 @@ function buildClassification(code, { provider, model, surface, selfHosted, techn
   }
   // "Your server" takes a different case or article in each sentence in many
   // languages (Russian, German), so self-hosted errors have their own sentences.
-  if (selfHosted && messageKey.startsWith("providerErrors.")) {
+  if (
+    selfHosted &&
+    messageKey.startsWith("providerErrors.") &&
+    !messageKey.startsWith("providerErrors.selfHosted.")
+  ) {
     messageKey = messageKey.replace("providerErrors.", "providerErrors.selfHosted.");
   }
   const settingsTarget = FIXABLE.has(code) ? SETTINGS_TARGET_BY_SURFACE[surface] : undefined;
@@ -279,6 +304,9 @@ export function asProviderError(err, ctx) {
     });
   } else if (inner.code === LLM_REQUEST_TIMEOUT_CODE || inner.name === "TimeoutError") {
     classified = providerError(C.TIMEOUT, ctx);
+  } else if (isRefusedRedirect(inner)) {
+    // A refused redirect names the user's server; nothing else is theirs to correct.
+    classified = providerError(ctx?.selfHosted ? C.REDIRECTED : C.UNREACHABLE, ctx);
   } else if (netError) {
     classified = providerError(ELECTRON_NET_TIMEOUTS.has(netError) ? C.TIMEOUT : C.UNREACHABLE, {
       ...ctx,

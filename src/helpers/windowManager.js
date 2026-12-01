@@ -5,6 +5,7 @@ const {
   meetingDestinationContext,
 } = require("./meetingNotificationDestination");
 const { createLinuxWindowInputRegion } = require("./linuxWindowInputRegion");
+const { createWin32WindowShape } = require("./win32WindowShape");
 // Aliased: this class has an openExternalUrl method wrapping the helper.
 const { openExternalUrl: openUrlInExternalBrowser } = require("./externalUrlOpener");
 const HotkeyManager = require("./hotkeyManager");
@@ -35,6 +36,7 @@ const {
 } = require("./dictationLifecycle");
 const { DEV_SERVER_PORT } = DevServerManager;
 const DRAG_MOVE_TOLERANCE_PX = 2;
+const ERR_ABORTED = -3;
 const {
   MAIN_WINDOW_CONFIG,
   CONTROL_PANEL_CONFIG,
@@ -77,7 +79,7 @@ class WindowManager {
     // Set by IPCHandlers so its demo session dies with the demo kind on every
     // teardown path (id-matched end, onboarding exit, control panel closed).
     this.onOnboardingDemoTeardown = null;
-    // Set by main.js so the tray's listen item rebuilds with dictation state.
+    // Main observes accepted transitions for cleanup residency and the tray.
     this.onDictationStateChanged = null;
     // Set by main.js: an app started to the tray creates no control panel.
     this.startedMinimized = false;
@@ -110,6 +112,7 @@ class WindowManager {
     this.loadErrorShown = false;
     this.macCompoundPushState = null;
     this.winPushState = null;
+    this._nativeKeyListenersReady = false;
     this._cachedActivationMode = "tap";
     this._floatingIconAutoHide = false;
     this._panelStartPosition = "bottom-right";
@@ -117,6 +120,7 @@ class WindowManager {
     this._isDictatingToggle = false;
     this._dictationLifecycleState = DICTATION_LIFECYCLE.IDLE;
     this._dictationInputKind = DICTATION_INPUT_KIND.DICTATION;
+    this._dictationAttempt = null;
     this._assistantPanelOpen = false;
     this._assistantPanelBusy = false;
     this._pendingMeetingNoteNavigation = null;
@@ -176,6 +180,15 @@ class WindowManager {
       }
     );
 
+    const dictationContents = this.mainWindow.webContents;
+    const releaseDictation = () => {
+      if (this.mainWindow?.webContents === dictationContents) {
+        this.setDictationLifecycleState(DICTATION_LIFECYCLE.IDLE);
+      }
+    };
+    dictationContents.on("did-navigate", releaseDictation);
+    dictationContents.on("render-process-gone", releaseDictation);
+    dictationContents.on("destroyed", releaseDictation);
     this.mainWindow.webContents.on("did-finish-load", () => {
       // A reload has not resolved its route yet. AppRouter releases this gate
       // after it renders the normal app; fresh onboarding keeps it active.
@@ -327,10 +340,28 @@ class WindowManager {
     });
   }
 
+  _win32MainWindowShape() {
+    const win = this.mainWindow;
+    if (this._win32WindowShape?.window !== win) {
+      this._win32WindowShape = { window: win, ...createWin32WindowShape(win) };
+    }
+    return this._win32WindowShape;
+  }
+
   async setMainWindowInputRegion(region) {
     const win = this.mainWindow;
-    if (process.platform !== "linux" || !win || win.isDestroyed()) return false;
+    if (!win || win.isDestroyed()) return false;
+    if (process.platform === "win32") {
+      const visible = win.isVisible() && !win.isMinimized();
+      // A hidden pill shows whole; the renderer shapes it again once shown.
+      this._win32MainWindowShape().set(visible ? region : null);
+      return visible;
+    }
+    if (process.platform !== "linux") return false;
     try {
+      // Electron reapplies this flag on every bounds, state and theme change. Clear it for
+      // full-window input and let the helper set the exact clickable area for a collapsed pill.
+      win.setIgnoreMouseEvents(region !== null);
       await this._mainWindowInputRegion().set(region);
       return !win.isDestroyed() && win.isVisible() && !win.isMinimized();
     } catch (error) {
@@ -446,7 +477,7 @@ class WindowManager {
       win.focus();
     } else if (state.focus === "release") {
       // macOS blur orders the window out and back, blinking the whole card.
-      // Match the assistant panel: keep it visible while disabling input focus.
+      // Keep it visible while disabling input focus.
       if (process.platform !== "darwin") win.blur();
       if (process.platform !== "linux") win.setFocusable(false);
     }
@@ -584,6 +615,13 @@ class WindowManager {
     }
   }
 
+  _setResizedMainWindowBounds(bounds) {
+    // A Windows shape measured at the old size would cover the wrong part of
+    // the resized window, or none of it, until the resize event clears it.
+    if (process.platform === "win32") this._win32MainWindowShape().prepareResize(bounds);
+    this.mainWindow.setBounds(bounds);
+  }
+
   async _performMainWindowResize(sizeKey, request) {
     // The queue can drain after the window is gone (quit, recreate); the
     // caller's guard ran before enqueueing.
@@ -650,7 +688,7 @@ class WindowManager {
         return { success: false, message: "Window not available" };
       }
       this._lastResizeBounds = restored;
-      this.mainWindow.setBounds(restored);
+      this._setResizedMainWindowBounds(restored);
       this._activeHorizontalDirection = null;
       this._notifyMainWindowHorizontalDirection();
       return { success: true, bounds: restored, changed: true };
@@ -724,7 +762,7 @@ class WindowManager {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) {
       return { success: false, message: "Window not available" };
     }
-    this.mainWindow.setBounds(newBounds);
+    this._setResizedMainWindowBounds(newBounds);
     this._lastResizeBounds = newBounds;
     if (sizeKey === "BASE") {
       this._activeHorizontalDirection = null;
@@ -734,13 +772,13 @@ class WindowManager {
     return { success: true, bounds: newBounds, changed: true };
   }
 
-  async loadWindowContent(window, isControlPanel = false) {
+  async loadWindowContent(window, isControlPanel = false, query = {}) {
     if (process.env.NODE_ENV === "development") {
-      const appUrl = DevServerManager.getAppUrl(isControlPanel);
+      const appUrl = DevServerManager.getAppUrl(isControlPanel, query);
       await DevServerManager.waitForDevServer();
       await window.loadURL(appUrl);
     } else {
-      const fileInfo = DevServerManager.getAppFilePath(isControlPanel);
+      const fileInfo = DevServerManager.getAppFilePath(isControlPanel, query);
       if (!fileInfo) {
         throw new Error("Failed to get app file path");
       }
@@ -836,6 +874,7 @@ class WindowManager {
 
     this.macCompoundPushState = {
       active: true,
+      hotkey,
       downTime,
       isRecording: false,
       requiredModifiers,
@@ -862,6 +901,9 @@ class WindowManager {
     if (!this.macCompoundPushState.requiredModifiers.has(modifier)) {
       return;
     }
+
+    // The press came through globalShortcut, which can't see the release.
+    this.hotkeyManager.logHotkeyEvent("macos-native", "up", this.macCompoundPushState.hotkey);
 
     if (this.macCompoundPushState.safetyTimeoutId) {
       clearTimeout(this.macCompoundPushState.safetyTimeoutId);
@@ -1132,11 +1174,22 @@ class WindowManager {
     }
   }
 
-  setDictationLifecycleState(state, inputKind = DICTATION_INPUT_KIND.DICTATION) {
+  setDictationLifecycleState(state, attempt, voiceAgentRequested = false) {
     const nextState = normalizeDictationLifecycle(state);
-    const nextInputKind = normalizeDictationInputKind(inputKind);
+    if (attempt !== undefined) {
+      if (nextState === DICTATION_LIFECYCLE.PREPARING && !this._dictationAttempt) {
+        this._dictationAttempt = attempt;
+      }
+      if (this._dictationAttempt !== attempt) return false;
+    }
+    if (nextState === DICTATION_LIFECYCLE.IDLE) this._dictationAttempt = null;
+    // The companion pill only follows a plain dictation; a voice assistant
+    // recording belongs to the panel.
+    const nextInputKind = normalizeDictationInputKind(
+      voiceAgentRequested ? DICTATION_INPUT_KIND.ASSISTANT : DICTATION_INPUT_KIND.DICTATION
+    );
     if (nextState === this._dictationLifecycleState && nextInputKind === this._dictationInputKind) {
-      return;
+      return true;
     }
 
     this._dictationLifecycleState = nextState;
@@ -1144,7 +1197,8 @@ class WindowManager {
     this._isDictatingToggle = isDictationRecording(nextState);
     this.meetingDetectionEngine?.setUserRecording(this._isDictatingToggle);
     this._sendAgentDictationPillState();
-    this.onDictationStateChanged?.();
+    this.onDictationStateChanged?.(nextState, voiceAgentRequested);
+    return true;
   }
 
   // The tray's listen item is a toggle over this state, like the pill's.
@@ -1183,6 +1237,11 @@ class WindowManager {
     pillWindow.webContents.send("agent-dictation-pill-audio-level-changed", numericLevel);
   }
 
+  // Preparing, recording or processing.
+  isDictationActive() {
+    return this._dictationLifecycleState !== DICTATION_LIFECYCLE.IDLE;
+  }
+
   isDictationProcessing() {
     return shouldIgnoreDictationHotkey(this._dictationLifecycleState);
   }
@@ -1191,6 +1250,8 @@ class WindowManager {
     this._sendDictationToggle("toggle-dictation", "dictation");
   }
 
+  // The assistant lives in its own window. Onboarding's assistant demo is the
+  // exception: it still records in the dictation window, whose gate admits it.
   sendToggleVoiceAgent() {
     this._sendDictationToggle("toggle-voice-agent", "assistant");
   }
@@ -1290,7 +1351,16 @@ class WindowManager {
     const success = await this.hotkeyManager.setActivationMode(nextMode);
     if (!success) return false;
     this._cachedActivationMode = nextMode;
+    if (nextMode === "tap") this.requestCancelShortcutApproval();
     return true;
+  }
+
+  // Called once dispatch handlers and optional slots are installed. Registration
+  // may still be reading the saved dictation key or falling back to another backend.
+  async initializeNativeKeyListeners() {
+    await this.hotkeyManager.registrationReady;
+    this._nativeKeyListenersReady = true;
+    this.reconcileNativeKeyListeners();
   }
 
   /**
@@ -1299,6 +1369,7 @@ class WindowManager {
    * activation mode. No-op during hotkey capture (listeners are stopped then).
    */
   reconcileNativeKeyListeners() {
+    if (this.isQuitting || !this._nativeKeyListenersReady) return;
     if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
     if (this.hotkeyManager.isInListeningMode()) return;
     const activationMode = this.getActivationMode();
@@ -1517,6 +1588,7 @@ class WindowManager {
     });
 
     this.controlPanelWindow.on("closed", () => {
+      this.meetingDetectionEngine?.closeCurrentMeetingNote?.();
       this._clearControlPanelVisibilityTimer();
       this.endOnboardingDemo();
       this.controlPanelWindow = null;
@@ -1530,7 +1602,16 @@ class WindowManager {
 
     MenuManager.setupControlPanelMenu(this.controlPanelWindow, () => this.openSettings());
 
+    // The initial load may already own a queued note; only release a replaced document's session.
+    // On commit, not on start: a navigation will-navigate blocks leaves the document in place.
+    let controlPanelDocumentLoaded = false;
+    this.controlPanelWindow.webContents.on("did-navigate", () => {
+      if (!controlPanelDocumentLoaded) return;
+      controlPanelDocumentLoaded = false;
+      this.meetingDetectionEngine?.closeCurrentMeetingNote?.();
+    });
     this.controlPanelWindow.webContents.on("did-finish-load", () => {
+      controlPanelDocumentLoaded = true;
       // Every fresh document starts unresolved. AppRouter releases the gate
       // only after it commits the normal app, so OAuth/onboarding reloads cannot
       // expose the dictation pill, hotkeys, or popup surfaces in between.
@@ -1545,6 +1626,8 @@ class WindowManager {
         if (!isMainFrame) {
           return;
         }
+        // An aborted navigation leaves the document in place; any other failure replaced it.
+        if (errorCode !== ERR_ABORTED) this.meetingDetectionEngine?.closeCurrentMeetingNote?.();
         if (process.env.NODE_ENV !== "development") {
           this.showLoadFailureDialog("Control panel", errorCode, errorDescription, validatedURL);
         }
@@ -1555,6 +1638,7 @@ class WindowManager {
     );
 
     this.controlPanelWindow.webContents.on("render-process-gone", (_event, details) => {
+      this.meetingDetectionEngine?.closeCurrentMeetingNote?.();
       if (details.reason === "crashed" || details.reason === "killed" || details.reason === "oom") {
         debugLogger.error(
           "Control panel renderer process gone",
@@ -1764,6 +1848,26 @@ class WindowManager {
     });
   }
 
+  // hide() also hides Chromium's child input window (Chrome_RenderWidgetHostHWND),
+  // and showing the pill again does not bring it back. Clicks then land on the
+  // non-focusable top-level window, which answers WM_MOUSEACTIVATE with
+  // MA_NOACTIVATEANDEAT, so Windows drops every button press while moves and
+  // releases still arrive: the pill can't be clicked or dragged until something
+  // resizes the window (a menu or toast). A resize shows the child again, so
+  // nudge the width and put it back.
+  _restoreWin32MainWindowClicks() {
+    const win = this.mainWindow;
+    if (!win || win.isDestroyed()) return;
+    const bounds = win.getBounds();
+    // Electron stores the non-resizable pill's requested size in its constraints.
+    // Reading the size from getBounds() instead rounds screen edges outward at
+    // fractional DPI, so restoring that size would grow the window on each show.
+    const [width, height] = win.getMinimumSize();
+    // Nudge past the rounded bounds so the renderer's DIP size also changes.
+    win.setBounds({ ...bounds, width: bounds.width + 1 });
+    win.setBounds({ ...bounds, width, height });
+  }
+
   showDictationPanel(options = {}) {
     if (this._onboardingActive) return;
     const { focus = false, reposition = false, targetPidPromise } = options;
@@ -1813,6 +1917,7 @@ class WindowManager {
     this.hideDictationPanel();
     this._onboardingActive = false;
     if (!this._floatingIconAutoHide) this.showDictationPanel();
+    this.requestCancelShortcutApproval();
     return true;
   }
 
@@ -1892,18 +1997,39 @@ class WindowManager {
     if (win.isMinimized()) win.restore();
     if (activate || !win.isVisible()) win.show();
     win.focus();
+    // An opener that leaves the user in another app must not raise a dialog over it.
+    if (activate) this.requestCancelShortcutApproval();
   }
 
-  // Compact onboarding starts at smaller bounds, but both modes expose the
+  // GNOME asks once before Escape can cancel from any app. Ask while the user is
+  // in the control panel, never during onboarding or mid-dictation, where the
+  // dialog would take focus from what they are dictating into.
+  requestCancelShortcutApproval() {
+    const win = this.controlPanelWindow;
+    if (
+      this._onboardingActive ||
+      this.isDictationActive() ||
+      !win ||
+      win.isDestroyed() ||
+      !win.isVisible()
+    ) {
+      return;
+    }
+    this.hotkeyManager.requestGnomeCancelShortcutApproval().catch((err) => {
+      debugLogger.warn("[WindowManager] GNOME cancel shortcut approval failed:", err.message);
+    });
+  }
+
+  // Compact onboarding starts at smaller bounds, but every mode exposes the
   // complete window-control contract so a frameless window never traps the
   // user in setup.
   _applyOnboardingWindowChrome(win, mode) {
-    const expanded = mode === "expanded";
     win.setResizable(true);
     win.setMinimizable(true);
     win.setMaximizable(true);
     win.setClosable(true);
     win.setFullScreenable(false);
+    const expanded = mode === "expanded";
     // Floor at the mode's canonical size so no step renders below the bounds
     // it was designed for — clamped to the work area, or a 1366x768-class
     // display could never fit (and setContentBounds would fight the minimum).
@@ -2208,14 +2334,15 @@ class WindowManager {
   }
 
   registerMainWindowEvents() {
-    if (!this.mainWindow) {
+    const win = this.mainWindow;
+    if (!win) {
       return;
     }
 
-    if (process.platform === "linux") {
-      const win = this.mainWindow;
+    if (process.platform === "linux" || process.platform === "win32") {
       // backgroundThrottling:false keeps document.visibilityState visible even
-      // after hide(). Native visibility owns the Linux input-region updates.
+      // after hide(). Native visibility owns the Linux input-region and the
+      // Windows window-shape updates, which pause while the pill is hidden.
       for (const event of ["show", "hide", "minimize", "restore"]) {
         win.on(event, () => {
           win.webContents.send(
@@ -2224,6 +2351,9 @@ class WindowManager {
           );
         });
       }
+    }
+
+    if (process.platform === "linux") {
       // A click never focuses the pill, so returning to an open assistant
       // panel from another app has to take focus again. isFocused() follows X
       // focus, so this misses a compositor that hands the keyboard to a native
@@ -2241,6 +2371,14 @@ class WindowManager {
       });
     }
 
+    if (process.platform === "win32") {
+      const shape = this._win32MainWindowShape();
+      win.on("hide", () => shape.set(null));
+      for (const event of ["resize", "move"]) {
+        win.on(event, shape.revalidate);
+      }
+    }
+
     // Safety timeout: force show the window if ready-to-show doesn't fire within 10 seconds
     const showTimeout = setTimeout(() => {
       if (
@@ -2253,7 +2391,7 @@ class WindowManager {
       }
     }, 10000);
 
-    this.mainWindow.once("ready-to-show", () => {
+    win.once("ready-to-show", () => {
       clearTimeout(showTimeout);
       this.enforceMainWindowOnTop();
       if (!this.mainWindow.isVisible() && !this._floatingIconAutoHide) {
@@ -2261,19 +2399,23 @@ class WindowManager {
       }
     });
 
-    this.mainWindow.on("show", () => {
+    win.on("show", () => {
+      this.enforceMainWindowOnTop();
+      if (this._assistantPanelOpen) this.showAgentDictationPill();
+      if (process.platform === "win32") this._restoreWin32MainWindowClicks();
+    });
+
+    win.on("focus", () => {
       this.enforceMainWindowOnTop();
       if (this._assistantPanelOpen) this.showAgentDictationPill();
     });
 
-    this.mainWindow.on("focus", () => {
-      this.enforceMainWindowOnTop();
-      if (this._assistantPanelOpen) this.showAgentDictationPill();
-    });
+    win.on("move", () => this.positionAgentDictationPill());
 
-    this.mainWindow.on("move", () => this.positionAgentDictationPill());
-
-    this.mainWindow.on("closed", () => {
+    win.on("closed", () => {
+      clearTimeout(showTimeout);
+      if (this.mainWindow !== win) return;
+      this.setDictationLifecycleState(DICTATION_LIFECYCLE.IDLE);
       this.dragManager.cleanup();
       const pillWindow = this.agentDictationPillWindow;
       if (pillWindow && !pillWindow.isDestroyed()) pillWindow.close();
@@ -2288,7 +2430,16 @@ class WindowManager {
   }
 
   async showMeetingNotification(promptData, { autoDismiss = true } = {}) {
-    if (this._onboardingActive) return false;
+    if (this._onboardingActive) {
+      // No card will settle this detection, and while it stays active the
+      // engine skips every repeat of it.
+      if (promptData?.detectionId) {
+        this.meetingDetectionEngine?.handleDetectionNotificationClosed?.(promptData.detectionId, {
+          flushQueued: false,
+        });
+      }
+      return false;
+    }
     this._cancelMeetingNavigation("STALE_NOTIFICATION");
     const previousOwner = this._meetingNotificationOwner;
     if (
@@ -2348,7 +2499,7 @@ class WindowManager {
     }
 
     // Notifications must clear every other window, including our own floating
-    // dictation panel and assistant pill.
+    // dictation panel and the agent window.
     WindowPositionUtil.setupAlwaysOnTop(win, { level: "screen-saver" });
 
     this._pendingNotificationData = promptData;
@@ -2427,7 +2578,8 @@ class WindowManager {
     }
     if (this.notificationWindow !== win) return false;
     if (this._onboardingActive) {
-      this.dismissMeetingNotification();
+      // Queued prompts would only reach the same closed gate.
+      this.dismissMeetingNotification({ flushQueued: false });
       return false;
     }
 
@@ -2451,7 +2603,7 @@ class WindowManager {
   // "ready" must not clear the fallback that would force-show its replacement.
   showNotificationWindow(ownerWebContents) {
     if (this._onboardingActive) {
-      this.dismissMeetingNotification();
+      this.dismissMeetingNotification({ flushQueued: false });
       return;
     }
     const win = this.notificationWindow;
@@ -2500,8 +2652,16 @@ class WindowManager {
   async queueMeetingNoteNavigation(payload, options) {
     if (!payload.navigationId) {
       this._pendingMeetingNoteNavigation = payload;
-      await this.createControlPanelWindow(options);
-      this.sendToControlPanel("meeting-note-navigation-pending");
+      try {
+        await this.createControlPanelWindow(options);
+        if (this._pendingMeetingNoteNavigation === payload)
+          this.sendToControlPanel("meeting-note-navigation-pending");
+      } catch (error) {
+        if (this._pendingMeetingNoteNavigation === payload)
+          this._pendingMeetingNoteNavigation = null;
+        this.meetingDetectionEngine?.abandonMeetingNote?.(payload.noteSessionId);
+        throw error;
+      }
       return;
     }
     if (!this.isMeetingNotificationOwner(options.owner))
@@ -2566,8 +2726,19 @@ class WindowManager {
     return result;
   }
 
+  isMeetingNoteNavigationPending(noteSessionId) {
+    if (noteSessionId == null) return false;
+    return (
+      this._pendingMeetingNoteNavigation?.noteSessionId === noteSessionId ||
+      // A navigation still waiting for a reloading panel isn't pending yet.
+      this._meetingNavigationOperation?.payload.noteSessionId === noteSessionId
+    );
+  }
+
   _settleMeetingNavigation(operation, result) {
     if (this._meetingNavigationOperation !== operation) return;
+    if (!result.success)
+      this.meetingDetectionEngine?.abandonMeetingNote?.(operation.payload.noteSessionId);
     this._meetingNavigationOperation = null;
     clearTimeout(operation.timer);
     operation.panel?.removeListener("closed", operation.onClose);

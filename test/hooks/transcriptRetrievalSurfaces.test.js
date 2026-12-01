@@ -2,7 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
-const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
+const {
+  createRendererServer,
+  installBrowserGlobals,
+  userTextOf,
+} = require("../lib/rendererTestHarness");
 const { installInteractiveDom } = require("../lib/interactiveDom");
 const noop = () => {};
 // Longer than a self-hosted model gets whole, so the note chat sends a preview.
@@ -167,7 +171,7 @@ for (const surface of ["note chat", "assistant panel"]) {
       assert.equal(settled, true);
     }
     assert.equal(stored.transcript, TRANSCRIPT);
-    assert.equal(request.messages.at(-1).content, REQUEST);
+    assert.equal(userTextOf(request.messages.at(-1).content), REQUEST);
     assert.ok(savedMessages.some((m) => m[1] === "assistant" && m[2].includes("violet heron")));
     if (surface === "note chat") {
       await React.act(async () => chat.startNewChat());

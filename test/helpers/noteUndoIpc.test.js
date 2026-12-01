@@ -1,3 +1,4 @@
+const { withDevicePolicy } = require("./harness/devicePolicy");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
@@ -30,7 +31,11 @@ const electronStub = {
       return [
         {
           isDestroyed: () => false,
-          webContents: { send: (channel, data) => sent.push([channel, data]) },
+          webContents: {
+            send: (channel, data) => {
+              if (channel !== "effective-policy-changed") sent.push([channel, data]);
+            },
+          },
         },
       ];
     }
@@ -72,7 +77,7 @@ function anything() {
 
 const RESTORED = { id: 7, title: "Before the assistant" };
 let undoResult;
-const effects = { vectors: 0, mirrored: [] };
+const effects = { vectors: 0 };
 
 test.before(() => {
   delete require.cache[handlersModulePath];
@@ -80,15 +85,16 @@ test.before(() => {
   const Ctor = IPCHandlers.default || IPCHandlers;
   const target = {
     notifyVectorChanges: () => effects.vectors++,
-    _asyncMirrorWrite: (note) => effects.mirrored.push(note),
     databaseManager: {
       undoNoteUpdate: () => undoResult,
     },
   };
   Ctor.prototype.setupHandlers.call(
-    new Proxy(target, {
-      get: (value, property) => (property in value ? value[property] : anything()),
-    })
+    withDevicePolicy(
+      new Proxy(target, {
+        get: (value, property) => (property in value ? value[property] : anything()),
+      })
+    )
   );
 });
 
@@ -102,21 +108,18 @@ const undo = async () => {
   return result;
 };
 
-test("an Undo broadcasts the restored note, wakes the index and rewrites the mirror", async () => {
+test("an Undo broadcasts the restored note, wakes the index", async () => {
   undoResult = { success: true, note: RESTORED };
   assert.equal((await undo()).success, true);
   assert.deepEqual(sent, [["note-updated", RESTORED]]);
   assert.equal(effects.vectors, 1);
-  assert.deepEqual(effects.mirrored, [RESTORED]);
 });
 
 test("a refused Undo writes nothing anywhere", async () => {
   sent.length = 0;
   effects.vectors = 0;
-  effects.mirrored = [];
   undoResult = { success: false, error: "note_changed" };
   assert.equal((await undo()).success, false);
   assert.deepEqual(sent, []);
   assert.equal(effects.vectors, 0);
-  assert.deepEqual(effects.mirrored, []);
 });

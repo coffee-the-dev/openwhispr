@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { removeNoteFromLists, teardownNoteContainers } from "./noteListOps";
 import { findDefaultFolder } from "../components/notes/shared";
-import type { FolderItem, NoteItem, SpaceItem } from "../types/electron";
+import type { FolderItem, FolderNameClash, NoteItem, SpaceItem } from "../types/electron";
 
 export interface ActiveContext {
   spaceId: number;
@@ -77,6 +77,12 @@ export function contextContainerKey(context: ActiveContext): string {
   return context.folderId != null
     ? folderContainerKey(context.folderId)
     : spaceContainerKey(context.spaceId);
+}
+
+// Deleting a folder takes its subfolders with it.
+function folderAndSubfolderKeys(folders: FolderItem[], folderId: number): string[] {
+  const subfolderIds = folders.filter((f) => f.parent_folder_id === folderId).map((f) => f.id);
+  return [folderId, ...subfolderIds].map(folderContainerKey);
 }
 
 function noteContainerKey(note: NoteItem): string {
@@ -159,17 +165,24 @@ function ensureIpcListeners() {
     const dispose = window.electronAPI.onFolderDeleted(({ id }) => {
       if (id == null) return;
       const state = useNoteStore.getState();
-      const key = folderContainerKey(id);
-      const teardown = teardownNoteContainers(state, [key]);
+      // Main sends one event per folder it deletes; a parent's subfolders
+      // that survive it stay loaded.
+      const teardown = teardownNoteContainers(state, [folderContainerKey(id)]);
       persistExpandedContainers(teardown.expandedContainers);
+      // Dropped now, so the next event of a parent-then-subfolder delete
+      // doesn't fall back to the parent.
       const extra: Partial<NoteState> = {
+        folders: state.folders.filter((f) => f.id !== id),
         expandedContainers: teardown.expandedContainers,
         activeNoteId: teardown.activeNoteId,
       };
       let fallbackContext: ActiveContext | null = null;
       if (state.activeContext?.folderId === id) {
-        // The active folder vanished under us — degrade to its space root.
-        fallbackContext = { spaceId: state.activeContext.spaceId, folderId: null };
+        // The active folder vanished under us — degrade to the deleted
+        // subfolder's parent, else to the space root.
+        const deleted = state.folders.find((f) => f.id === id);
+        const parent = state.folders.find((f) => f.id === deleted?.parent_folder_id);
+        fallbackContext = { spaceId: state.activeContext.spaceId, folderId: parent?.id ?? null };
         extra.activeContext = fallbackContext;
         extra.notes = teardown.notesByContainer[contextContainerKey(fallbackContext)] ?? [];
       }
@@ -242,9 +255,15 @@ export async function loadContainerNotes(
       kind === "f"
         ? ((await window.electronAPI.getNotes(noteType, limit, id)) ?? [])
         : ((await window.electronAPI.getNotes(noteType, limit, null, id)) ?? []);
-    // A newer load for this container may have resolved first.
+    // Refreshing an older open note adds another async boundary; a newer load
+    // must supersede the entire result.
+    if (containerLoadGenerations.get(key) !== gen) return items;
+    const withOpen = await withOpenNote(key, items);
     if (containerLoadGenerations.get(key) === gen) {
-      applyContainers({ ...useNoteStore.getState().notesByContainer, [key]: items });
+      applyContainers({
+        ...useNoteStore.getState().notesByContainer,
+        [key]: withOpen,
+      });
     }
     return items;
   })();
@@ -254,6 +273,43 @@ export async function loadContainerNotes(
   } finally {
     if (containerLoadsInFlight.get(key) === load) containerLoadsInFlight.delete(key);
   }
+}
+
+// The open note can sit past its container's loaded page (ensureNoteLoaded, or
+// newer notes pushing it down); a reload must not close it.
+async function withOpenNote(key: string, items: NoteItem[]): Promise<NoteItem[]> {
+  const { activeNoteId, notesByContainer } = useNoteStore.getState();
+  if (activeNoteId == null || items.some((note) => note.id === activeNoteId)) return items;
+  const open = notesByContainer[key]?.find((note) => note.id === activeNoteId);
+  if (!open) return items;
+  const refreshed = await window.electronAPI.getNote(activeNoteId);
+  const state = useNoteStore.getState();
+  if (state.activeNoteId !== activeNoteId) return items;
+  const current = state.notesByContainer[key]?.find((note) => note.id === activeNoteId);
+  // IPC updates and deletions arriving during the lookup are newer than its snapshot.
+  const note = current === open ? refreshed : current;
+  return note && noteContainerKey(note) === key ? [...items, note] : items;
+}
+
+/**
+ * Jump navigation opens a note by id, but the notes view only shows notes in
+ * the store, and containers load their newest page. A note past it is fetched
+ * and added to its container.
+ */
+export async function ensureNoteLoaded(id: number): Promise<void> {
+  if (getNoteFromStore(id)) return;
+  const note = await window.electronAPI.getNote(id);
+  if (!note) return;
+  const key = noteContainerKey(note);
+  await ensureContainerLoaded(key);
+  const refreshed = await window.electronAPI.getNote(id);
+  if (!refreshed || noteContainerKey(refreshed) !== key) return;
+  const state = useNoteStore.getState();
+  if (findNoteInState(state, id)) return;
+  applyContainers({
+    ...state.notesByContainer,
+    [key]: [...(state.notesByContainer[key] ?? []), refreshed],
+  });
 }
 
 export async function ensureContainerLoaded(key: string): Promise<NoteItem[]> {
@@ -281,7 +337,10 @@ export function toggleContainerExpanded(key: string): void {
 /** Expand the containers that make a space/folder (and its notes) visible in the tree. */
 export function revealContainer(spaceId: number, folderId: number | null): void {
   setContainerExpanded(spaceContainerKey(spaceId), true);
-  if (folderId != null) setContainerExpanded(folderContainerKey(folderId), true);
+  if (folderId == null) return;
+  const parentId = useNoteStore.getState().folders.find((f) => f.id === folderId)?.parent_folder_id;
+  if (parentId != null) setContainerExpanded(folderContainerKey(parentId), true);
+  setContainerExpanded(folderContainerKey(folderId), true);
 }
 
 export function setActiveContext(spaceId: number, folderId: number | null): void {
@@ -381,9 +440,8 @@ export function addNote(note: NoteItem): void {
   const items = state.notesByContainer[key];
   // Not-yet-loaded containers pick the note up on their lazy load.
   if (!items) return;
-  const next = [note, ...items.filter((existing) => existing.id !== note.id)].slice(
-    0,
-    currentLimit
+  const next = [note, ...items.filter((existing) => existing.id !== note.id)].filter(
+    (existing, index) => index < currentLimit || existing.id === state.activeNoteId
   );
   applyContainers({ ...state.notesByContainer, [key]: next });
 }
@@ -409,7 +467,9 @@ export function updateNoteInStore(note: NoteItem): void {
   }
   const target = notesByContainer[targetKey];
   if (target && !target.some((existing) => existing.id === note.id)) {
-    notesByContainer[targetKey] = [note, ...target].slice(0, currentLimit);
+    notesByContainer[targetKey] = [note, ...target].filter(
+      (existing, index) => index < currentLimit || existing.id === state.activeNoteId
+    );
     changed = true;
   }
   if (changed) applyContainers(notesByContainer);
@@ -431,9 +491,12 @@ export function removeNote(id: number): void {
 
 export async function createFolder(
   name: string,
-  spaceId: number
-): Promise<{ success: boolean; folder?: FolderItem; error?: string }> {
-  const result = await window.electronAPI.createFolder(name, spaceId);
+  spaceId: number,
+  parentFolderId: number | null = null
+): Promise<{ success: boolean; folder?: FolderItem; error?: string } & FolderNameClash> {
+  // Main reads its third argument as a write guard; the UI's folder writes
+  // carry none, and an explicit null would read as a stale write.
+  const result = await window.electronAPI.createFolder(name, spaceId, undefined, parentFolderId);
   if (result.success && result.folder) {
     await loadFolders();
   }
@@ -443,8 +506,20 @@ export async function createFolder(
 export async function renameFolder(
   id: number,
   name: string
-): Promise<{ success: boolean; folder?: FolderItem; error?: string }> {
+): Promise<{ success: boolean; folder?: FolderItem; error?: string } & FolderNameClash> {
   const result = await window.electronAPI.renameFolder(id, name);
+  if (result.success) {
+    await loadFolders();
+  }
+  return result;
+}
+
+export async function setFolderParent(
+  id: number,
+  parentFolderId: number | null
+): Promise<{ success: boolean; folder?: FolderItem; error?: string } & FolderNameClash> {
+  // No write guard, like the UI's other folder writes (createFolder above).
+  const result = await window.electronAPI.setFolderParent(id, parentFolderId);
   if (result.success) {
     await loadFolders();
   }
@@ -457,8 +532,8 @@ export async function deleteFolder(id: number): Promise<{ success: boolean; erro
 
   const state = useNoteStore.getState();
   const folder = state.folders.find((f) => f.id === id);
-  const key = folderContainerKey(id);
-  const teardown = teardownNoteContainers(state, [key]);
+  const keys = folderAndSubfolderKeys(state.folders, id);
+  const teardown = teardownNoteContainers(state, keys);
   persistExpandedContainers(teardown.expandedContainers);
   useNoteStore.setState({
     notesByContainer: teardown.notesByContainer,
@@ -466,11 +541,17 @@ export async function deleteFolder(id: number): Promise<{ success: boolean; erro
     activeNoteId: teardown.activeNoteId,
   });
 
-  await loadFolders();
-  if (getActiveFolderIdValue() === id && folder) {
-    const { folders } = useNoteStore.getState();
-    const spaceFolders = folders.filter((f) => f.space_id === folder.space_id);
-    const fallback = findDefaultFolder(spaceFolders) ?? spaceFolders[0];
+  // Before the reload: main's folder-deleted echo lands during it and would
+  // otherwise move the view with the listener's own fallback.
+  const activeFolderId = getActiveFolderIdValue();
+  if (folder && activeFolderId != null && keys.includes(folderContainerKey(activeFolderId))) {
+    const spaceFolders = state.folders.filter(
+      (f) => f.space_id === folder.space_id && !keys.includes(folderContainerKey(f.id))
+    );
+    const fallback =
+      state.folders.find((f) => f.id === folder.parent_folder_id) ??
+      findDefaultFolder(spaceFolders) ??
+      spaceFolders[0];
     setActiveContext(folder.space_id, fallback?.id ?? null);
     if (getActiveNoteIdValue() == null) {
       const notes = await ensureContainerLoaded(
@@ -479,6 +560,7 @@ export async function deleteFolder(id: number): Promise<{ success: boolean; erro
       if (notes.length > 0) setActiveNoteId(notes[0].id);
     }
   }
+  await loadFolders();
   return result;
 }
 
@@ -502,6 +584,13 @@ export function navigateToContainer(spaceId: number, folderId: number | null): v
   }
   setActiveContext(spaceId, null);
   revealContainer(spaceId, null);
+}
+
+/** Opens a note the user asked for by name (a toast's Open): its container, then the note. */
+export function openNote(note: Pick<NoteItem, "id" | "space_id" | "folder_id">): void {
+  navigateToContainer(note.space_id, note.folder_id);
+  setActiveNoteId(note.id);
+  void ensureNoteLoaded(note.id);
 }
 
 export function setActiveFolderId(id: number | null): void {

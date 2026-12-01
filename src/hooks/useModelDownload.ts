@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { useDialogs } from "./useDialogs";
 import { useToast } from "../components/ui/useToast";
 import type {
   LocalLLMDownloadProgressEvent,
@@ -9,9 +8,21 @@ import type {
   WhisperDownloadProgressData,
 } from "../types/electron";
 import { clearMissingLocalModelSelections } from "../stores/settingsStore";
+import { forgetPendingLocalModelById } from "../components/onboarding/pendingLocalModels";
 import "../types/electron";
 
 const PROGRESS_THROTTLE_MS = 100;
+
+/**
+ * Fired on this window whenever a local model lands on or leaves the disk
+ * (download complete, model deleted), so surfaces that mirror disk truth
+ * without owning the download can re-check.
+ */
+export const LOCAL_MODELS_CHANGED_EVENT = "openwhispr-local-models-changed";
+
+function notifyLocalModelsChanged(): void {
+  window.dispatchEvent(new Event(LOCAL_MODELS_CHANGED_EVENT));
+}
 
 export interface DownloadProgress {
   percentage: number;
@@ -27,6 +38,11 @@ interface UseModelDownloadOptions {
   modelType: ModelType;
   onDownloadComplete?: () => void;
   onModelsCleared?: () => void;
+  /**
+   * false: a failure is only recorded in downloadErrors, and a refused request
+   * raises no "download in progress" toast, for screens that show both inline.
+   */
+  showErrorDialog?: boolean;
 }
 
 interface ModelDownloadTerminalEvent {
@@ -44,7 +60,8 @@ export function formatETA(seconds: number): string {
   return `${minutes}m ${Math.round(seconds % 60)}s`;
 }
 
-function getDownloadErrorMessage(t: TFunction, error: string, code?: string): string {
+export function getDownloadErrorMessage(t: TFunction, error: string, code?: string): string {
+  if (code === "PARAKEET_UNSUPPORTED_OS") return t("transcription.parakeet.unavailable");
   if (code === "EXTRACTION_FAILED" || error.includes("installation failed")) {
     return t("hooks.modelDownload.errors.extractionFailed");
   }
@@ -83,13 +100,16 @@ export function useModelDownload({
   modelType,
   onDownloadComplete,
   onModelsCleared,
+  showErrorDialog = true,
 }: UseModelDownloadOptions) {
   const { t } = useTranslation();
-  const { showAlertDialog } = useDialogs();
   const { toast } = useToast();
   const [downloads, setDownloads] = useState<Record<string, LocalModelDownloadStatus>>({});
   const [cancellingModels, setCancellingModels] = useState<Set<string>>(new Set());
   const [downloadErrors, setDownloadErrors] = useState<Record<string, string>>({});
+  const [downloadErrorCodes, setDownloadErrorCodes] = useState<Record<string, string | undefined>>(
+    {}
+  );
   const ownedRequestsRef = useRef(new Map<string, ModelDownloadTerminalEvent | null>());
   const settlingDownloadsRef = useRef(new Set<string>());
   const terminalSequencesRef = useRef<Record<string, number>>({});
@@ -160,6 +180,32 @@ export function useModelDownload({
     [clearCancelling, removeDownload]
   );
 
+  // Screens that show progress inline (showErrorDialog false) say nothing extra here.
+  const reportInProgress = useCallback(() => {
+    if (!showErrorDialog) return;
+    toast({
+      title: t("hooks.modelDownload.downloadInProgress.title"),
+      description: t("hooks.modelDownload.downloadInProgress.description"),
+    });
+  }, [showErrorDialog, t, toast]);
+
+  const reportError = useCallback(
+    (modelId: string, message: string, code?: string) => {
+      setDownloadErrors((current) => ({ ...current, [modelId]: message }));
+      setDownloadErrorCodes((current) => ({ ...current, [modelId]: code }));
+      if (!showErrorDialog) return;
+      toast({
+        title:
+          code === "EXTRACTION_FAILED"
+            ? t("hooks.modelDownload.installationFailed.title")
+            : t("hooks.modelDownload.downloadFailed.title"),
+        description: message,
+        variant: "destructive",
+      });
+    },
+    [showErrorDialog, t, toast]
+  );
+
   const handleTerminalDownload = useCallback(
     async (
       modelId: string,
@@ -178,24 +224,18 @@ export function useModelDownload({
         ownedRequestsRef.current.set(modelId, { type, error, code, sequence });
         return;
       }
+      if (type === "complete") notifyLocalModelsChanged();
       if (type === "error" && !isCancellation(error, code)) {
         const message = getDownloadErrorMessage(
           t,
           error || t("hooks.modelDownload.errors.unknown"),
           code
         );
-        setDownloadErrors((current) => ({ ...current, [modelId]: message }));
-        showAlertDialog({
-          title:
-            code === "EXTRACTION_FAILED"
-              ? t("hooks.modelDownload.installationFailed.title")
-              : t("hooks.modelDownload.downloadFailed.title"),
-          description: message,
-        });
+        reportError(modelId, message, code);
       }
       await settleDownload(modelId, sequence);
     },
-    [settleDownload, showAlertDialog, t]
+    [reportError, settleDownload, t]
   );
 
   const handleNativeProgress = useCallback(
@@ -204,7 +244,8 @@ export function useModelDownload({
         void handleTerminalDownload(data.model, data.type, data.error, data.code, data.sequence);
         return;
       }
-      if (data.type !== "progress" && data.type !== "installing") return;
+      if (data.type !== "progress" && data.type !== "verifying" && data.type !== "installing")
+        return;
 
       const isInstalling = data.type === "installing";
       if (!isInstalling) {
@@ -216,7 +257,7 @@ export function useModelDownload({
       updateDownload({
         modelType,
         modelId: data.model,
-        phase: isInstalling ? "installing" : "downloading",
+        phase: data.type === "progress" ? "downloading" : data.type,
         progress: isInstalling ? data.percentage || 100 : data.percentage || 0,
         downloadedBytes: isInstalling ? 0 : data.downloaded_bytes || 0,
         totalBytes: isInstalling ? 0 : data.total_bytes || 0,
@@ -280,20 +321,19 @@ export function useModelDownload({
     };
   }, [updateDownload]);
 
+  // Resolves true only when this request put the model on disk.
   const downloadModel = useCallback(
-    async (modelId: string, onSelectAfterDownload?: (id: string) => void) => {
+    async (modelId: string, onSelectAfterDownload?: (id: string) => void): Promise<boolean> => {
       if (
         ownedRequestsRef.current.has(modelId) ||
         downloads[modelId] ||
         (modelType !== "llm" && Object.keys(downloads).length > 0)
       ) {
-        toast({
-          title: t("hooks.modelDownload.downloadInProgress.title"),
-          description: t("hooks.modelDownload.downloadInProgress.description"),
-        });
-        return;
+        reportInProgress();
+        return false;
       }
 
+      setDownloadErrorCodes((current) => ({ ...current, [modelId]: undefined }));
       ownedRequestsRef.current.set(modelId, null);
       setDownloadErrors((current) => {
         if (!(modelId in current)) return current;
@@ -313,6 +353,7 @@ export function useModelDownload({
 
       let keepActiveDownloadState = false;
       let isDuplicateRequest = false;
+      let succeeded = false;
 
       try {
         const result =
@@ -323,11 +364,13 @@ export function useModelDownload({
               : await window.electronAPI?.modelDownload?.(modelId);
 
         if (result?.success) {
+          succeeded = true;
+          notifyLocalModelsChanged();
           onSelectAfterDownload?.(modelId);
         } else if (result?.code === "DOWNLOAD_IN_PROGRESS") {
           isDuplicateRequest = true;
           const activeDownloads = await window.electronAPI?.modelGetActiveDownloads?.();
-          if (ownedRequestsRef.current.get(modelId)) return;
+          if (ownedRequestsRef.current.get(modelId)) return false;
           const activeDownload = activeDownloads?.find(
             (status) =>
               status.modelType === modelType && (modelType !== "llm" || status.modelId === modelId)
@@ -336,34 +379,21 @@ export function useModelDownload({
             updateDownload(activeDownload);
             keepActiveDownloadState = activeDownload.modelId === modelId;
           }
-          toast({
-            title: t("hooks.modelDownload.downloadInProgress.title"),
-            description: t("hooks.modelDownload.downloadInProgress.description"),
-          });
+          reportInProgress();
         } else if (!isCancellation(result?.error, result?.code)) {
           const message = getDownloadErrorMessage(
             t,
             result?.error || t("hooks.modelDownload.errors.unknown"),
             result?.code
           );
-          setDownloadErrors((current) => ({ ...current, [modelId]: message }));
-          showAlertDialog({
-            title:
-              result?.code === "EXTRACTION_FAILED"
-                ? t("hooks.modelDownload.installationFailed.title")
-                : t("hooks.modelDownload.downloadFailed.title"),
-            description: message,
-          });
+          reportError(modelId, message, result?.code);
         }
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         if (!isCancellation(errorMessage)) {
-          const message = getDownloadErrorMessage(t, errorMessage);
-          setDownloadErrors((current) => ({ ...current, [modelId]: message }));
-          showAlertDialog({
-            title: t("hooks.modelDownload.downloadFailed.title"),
-            description: message,
-          });
+          const code =
+            error && typeof error === "object" && "code" in error ? String(error.code) : undefined;
+          reportError(modelId, getDownloadErrorMessage(t, errorMessage, code), code);
         }
       } finally {
         const terminalEvent = ownedRequestsRef.current.get(modelId);
@@ -381,15 +411,16 @@ export function useModelDownload({
           await settleDownload(modelId);
         }
       }
+      return succeeded;
     },
     [
       downloads,
       handleTerminalDownload,
       modelType,
+      reportError,
+      reportInProgress,
       settleDownload,
-      showAlertDialog,
       t,
-      toast,
       updateDownload,
     ]
   );
@@ -428,16 +459,18 @@ export function useModelDownload({
             description: t("hooks.modelDownload.modelDeleted.description"),
           });
         }
+        notifyLocalModelsChanged();
         onComplete?.();
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        showAlertDialog({
+        toast({
           title: t("hooks.modelDownload.deleteFailed.title"),
           description: t("hooks.modelDownload.deleteFailed.description", { error: errorMessage }),
+          variant: "destructive",
         });
       }
     },
-    [modelType, showAlertDialog, t, toast]
+    [modelType, t, toast]
   );
 
   const cancelDownload = useCallback(
@@ -455,6 +488,7 @@ export function useModelDownload({
               ? await window.electronAPI?.cancelParakeetDownload()
               : await window.electronAPI?.modelCancelDownload?.(targetModel);
         if (result?.success) {
+          forgetPendingLocalModelById(targetModel);
           toast({
             title: t("hooks.modelDownload.downloadCancelled.title"),
             description: t("hooks.modelDownload.downloadCancelled.description"),
@@ -476,6 +510,7 @@ export function useModelDownload({
   return {
     downloads,
     downloadErrors,
+    downloadErrorCodes,
     downloadingModel,
     downloadProgress: {
       percentage: activeDownload?.progress || 0,
@@ -485,6 +520,7 @@ export function useModelDownload({
     downloadError: errorMessages[errorMessages.length - 1] || null,
     isDownloading: downloadingModel !== null,
     isInstalling: activeDownload?.phase === "installing",
+    isVerifying: activeDownload?.phase === "verifying",
     isCancelling: downloadingModel ? cancellingModels.has(downloadingModel) : false,
     isDownloadingModel: (modelId: string) => !!downloads[modelId],
     isCancellingModel: (modelId: string) => cancellingModels.has(modelId),

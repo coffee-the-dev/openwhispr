@@ -16,6 +16,10 @@ import { openProviderSettings } from "../../utils/describeProviderError";
 import type { MessageError, ToolCallInfo } from "./types";
 import { extractNoteCards } from "./noteCards";
 import { toolIcons } from "./toolIcons";
+import { CodeBlockActions } from "./CodeBlockActions";
+
+// Module-level, so the markdown keeps the same callback from render to render.
+const copyCodeBlock = (code: string) => <CodeBlockActions code={code} />;
 
 interface ChatMessageProps {
   role: "user" | "assistant";
@@ -255,6 +259,7 @@ export const ChatMessage = memo(function ChatMessage({
           <MarkdownRenderer
             content={content}
             className="text-[13px] leading-relaxed [&_p]:text-[13px] [&_li]:text-[13px]"
+            codeBlockActions={copyCodeBlock}
           />
         )}
 

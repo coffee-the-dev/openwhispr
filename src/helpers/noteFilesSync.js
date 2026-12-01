@@ -225,7 +225,7 @@ class NoteFilesSync {
     const stem = format.buildFileStem(note);
     const hasTranscript = format.parseSegments(note).length > 0;
     return importFormat.parseExportedNote(
-      format.buildNoteMarkdown(note, ctx, stem),
+      format.isTranscriptOnly(note) ? null : format.buildNoteMarkdown(note, ctx, stem),
       hasTranscript ? format.buildTranscriptMarkdown(note, ctx, stem) : null,
       labels
     );
@@ -260,7 +260,7 @@ class NoteFilesSync {
           continue;
         }
         const incoming = importFormat.parseExportedNote(
-          fs.readFileSync(entry.notePath, "utf8"),
+          entry.notePath ? fs.readFileSync(entry.notePath, "utf8") : null,
           entry.transcriptPath ? fs.readFileSync(entry.transcriptPath, "utf8") : null,
           labels
         );
@@ -289,7 +289,7 @@ class NoteFilesSync {
       } catch (error) {
         debugLogger.error(
           "Failed to import note file",
-          { file: path.basename(entry.notePath), error: error.message },
+          { file: path.basename(entry.notePath || entry.transcriptPath), error: error.message },
           "note-files"
         );
       }
