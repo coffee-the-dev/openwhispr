@@ -216,6 +216,15 @@ func removeProcessMonitoring() {
     }
 }
 
+// Services that run input for ordinary playback, so it is not evidence of a
+// meeting: CoreSpeech, and Rogue Amoeba's Audio Routing Kit daemon (SoundSource,
+// Loopback, Audio Hijack), which captures every sound the Mac plays. An app
+// calling through such a device still shows up under its own pid.
+func isPlaybackService(_ bundleID: String?) -> Bool {
+    guard let bundleID else { return false }
+    return bundleID == "com.apple.CoreSpeech" || bundleID.hasPrefix("com.rogueamoeba.")
+}
+
 // A process can vanish between enumeration and the per-object property
 // queries, so a failing object is skipped (treated as no longer capturing)
 // rather than abandoning PID mode. Returns nil only when a non-empty process
@@ -241,8 +250,7 @@ func prepareProcessSnapshot(
         }
 
         pids[processObject] = processId
-        // CoreSpeech also processes ordinary playback, so it is not evidence of a meeting.
-        if isRunningInput && readBundleID(processObject) != "com.apple.CoreSpeech" {
+        if isRunningInput && !isPlaybackService(readBundleID(processObject)) {
             active.insert(processId)
         }
     }

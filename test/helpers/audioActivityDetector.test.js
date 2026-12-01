@@ -1165,6 +1165,14 @@ test("darwin: native snapshots exclude background speech while preserving meetin
       expected: { pids: [101, 102], active: [102] },
     },
     {
+      name: "an audio routing daemon capturing playback is not meeting capture",
+      processes: [
+        { ...coreSpeech, pid: 104, objectID: 4, bundleID: "com.rogueamoeba.arkaudiod" },
+        { ...browser, bundleID: "us.zoom.xos" },
+      ],
+      expected: { pids: [102, 104], active: [102] },
+    },
+    {
       name: "other Apple apps remain eligible",
       processes: [{ ...browser, bundleID: "com.apple.Safari" }],
       expected: { pids: [102], active: [102] },
