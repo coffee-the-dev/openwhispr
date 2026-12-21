@@ -57,6 +57,11 @@ const VOICE_MERGE_SIMILARITY = 0.5;
 // only when they are near certain to be one person: under 1 % of voices had a
 // different speaker at 0.7 or more (the live recluster bar).
 const CERTAIN_VOICE_MERGE_SIMILARITY = 0.7;
+// Speech a voice needs to stand for one of the people the user counted, as the
+// live gate asks of a new voice. Long calls leave fragments of a few seconds that
+// match nobody: on a 48-minute call three real voices were left beside six of
+// them, and two of the people (0.57 alike) merged so a 2 s fragment could stay.
+const COUNTED_VOICE_MIN_SECONDS = 8;
 
 // From this similarity up, a post-call voice (the centroid of a cluster's
 // longest segments) is a stored profile's person, provided that profile also
@@ -148,7 +153,8 @@ function isCollapsedDiarization(segments) {
 // the larger cluster keeps its label. Clusters without a centroid stay as they
 // are. `countedVoices` is how many voices the user said there are: down to that
 // many, only pairs at CERTAIN_VOICE_MERGE_SIMILARITY still merge, so two of
-// the people counted aren't folded into one for sounding alike.
+// the people counted aren't folded into one for sounding alike. Fragments under
+// COUNTED_VOICE_MIN_SECONDS don't use up the count; they still merge into others.
 function mergeClustersByVoice(segments, centroids, similarity, countedVoices = 0) {
   const { clusters } = summarizeClusters(segments);
   const groups = [...clusters]
@@ -160,13 +166,18 @@ function mergeClustersByVoice(segments, centroids, similarity, countedVoices = 0
       members: [speaker],
     }));
 
+  const isSubstantial = ({ total }) => total >= COUNTED_VOICE_MIN_SECONDS;
   for (;;) {
-    const mergeSimilarity =
-      groups.length > countedVoices ? VOICE_MERGE_SIMILARITY : CERTAIN_VOICE_MERGE_SIMILARITY;
+    const allCounted = groups.length <= countedVoices;
+    const substantialCounted = groups.filter(isSubstantial).length <= countedVoices;
     let closest = null;
     for (let i = 0; i < groups.length; i += 1) {
       for (let j = i + 1; j < groups.length; j += 1) {
         const score = similarity(groups[i].voice, groups[j].voice);
+        const keepApart =
+          allCounted ||
+          (substantialCounted && isSubstantial(groups[i]) && isSubstantial(groups[j]));
+        const mergeSimilarity = keepApart ? CERTAIN_VOICE_MERGE_SIMILARITY : VOICE_MERGE_SIMILARITY;
         if (score >= mergeSimilarity && (!closest || score > closest.score)) {
           closest = { i, j, score };
         }

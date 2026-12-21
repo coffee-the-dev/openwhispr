@@ -473,6 +473,38 @@ test("voices beyond the user's count still merge with the one they sound like", 
   assert.equal(merged.filter((s) => s.speaker === "speaker_1").length, 11);
 });
 
+test("fragments don't use up the user's count and merge two real voices", () => {
+  const segments = [
+    ...cluster("speaker_0", 60, 10),
+    ...cluster("speaker_1", 50, 10),
+    ...cluster("speaker_2", 1, 2.3),
+    ...cluster("speaker_3", 1, 3),
+  ];
+  const centroids = new Map([
+    ["speaker_0", [1, 0, 0]],
+    ["speaker_1", [0.57, 0.8216, 0]],
+    ["speaker_2", [0, 0, 1]],
+    // Sounds like speaker_1, so it still joins that voice.
+    ["speaker_3", [0, 0.8, 0.6]],
+  ]);
+  const merged = mergeClustersByVoice(segments, centroids, dot, 2);
+  assert.deepEqual(speakersOf(merged), ["speaker_0", "speaker_1", "speaker_2"]);
+  assert.equal(merged.at(-1).speaker, "speaker_1");
+  assert.deepEqual(speakersOf(capSpeakerClustersByVoice(merged, 2, centroids, dot)), [
+    "speaker_0",
+    "speaker_1",
+  ]);
+});
+
+test("short voices within the user's count stay apart too", () => {
+  const segments = [...cluster("speaker_0", 1, 5), ...cluster("speaker_1", 1, 4)];
+  const alike = new Map([
+    ["speaker_0", [1, 0]],
+    ["speaker_1", [0.55, 0.835]],
+  ]);
+  assert.equal(mergeClustersByVoice(segments, alike, dot, 2), segments);
+});
+
 test("voiced clusters take the capped slots before voiceless ones", () => {
   const segments = [
     ...cluster("speaker_0", 25, 12),
